@@ -1,0 +1,13 @@
+.idea/
+.vscode/
+__pycache__/
+.venv/
+venv/
+build/
+data/
+*.db1
+*.db
+release/
+versions/
+*.jks
+.env
