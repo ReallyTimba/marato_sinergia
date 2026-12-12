@@ -1,0 +1,19 @@
+{
+ "description": "Fictitious patient built from one participant of the wristband study. Not real data of a user.",
+ "days": [
+  {"day": 0, "fatigue": 2, "sleep_hours": null, "steps": 85},
+  {"day": 1, "fatigue": 4, "sleep_hours": null, "steps": 3346},
+  {"day": 2, "fatigue": 6, "sleep_hours": 7.2, "steps": 8075},
+  {"day": 3, "fatigue": 3, "sleep_hours": 7.6, "steps": 10734},
+  {"day": 4, "fatigue": 5, "sleep_hours": 12.0, "steps": 5730},
+  {"day": 5, "fatigue": 5, "sleep_hours": 10.1, "steps": 5304},
+  {"day": 6, "fatigue": 2, "sleep_hours": 9.9, "steps": 7070},
+  {"day": 7, "fatigue": 4, "sleep_hours": 6.7, "steps": 2165},
+  {"day": 8, "fatigue": 3, "sleep_hours": 7.0, "steps": 3414},
+  {"day": 9, "fatigue": 5, "sleep_hours": 7.7, "steps": 3562},
+  {"day": 10, "fatigue": 5, "sleep_hours": 7.1, "steps": 4530},
+  {"day": 11, "fatigue": 7, "sleep_hours": 8.8, "steps": 7360},
+  {"day": 12, "fatigue": 4, "sleep_hours": 11.6, "steps": 9085},
+  {"day": 13, "fatigue": 5, "sleep_hours": 8.1, "steps": 5080}
+ ]
+}

@@ -13,6 +13,7 @@ from app.ui.prediction_card import PredictionCard
 from app.ui.ui_dailylogger import NAV_LABEL, DailyLogger
 from app.ui.ui_dropdowns import LanguageSelector
 from app.ui.ui_theme import make_card, make_card_border, make_card_gradient, make_card_shadow
+from app.ui.ui_evolution import EvolutionPage
 
 lang = Database.get_lang()
 
@@ -202,6 +203,9 @@ class UIBuilder:
                     width=CONTROL_WIDTH,
                 )
             )
+        self.evolution = EvolutionPage(self, lang)
+        self.evolution_page = self.evolution.page
+
 
         self.settings_page = ft.Container(
             content=ft.Column(
@@ -267,6 +271,8 @@ class UIBuilder:
         # To add a tab: build the page in _build_pages() and add one line here
         # (label key, icon, selected icon, page). The order here = order in the bar.
         self.nav_pages = [
+            ('weather_nav', ft.Icons.WB_SUNNY_OUTLINED, ft.Icons.SUNNY, self.weather_page),
+            ('evolution_nav', ft.Icons.INSIGHTS_OUTLINED, ft.Icons.INSIGHTS, self.evolution_page), 
             ('home_nav', ft.Icons.HOME_OUTLINED, ft.Icons.HOME, self.home_page),
             ('log_nav', ft.Icons.EDIT_NOTE_OUTLINED, ft.Icons.EDIT_NOTE, self.log_page),
             ('settings', ft.Icons.SETTINGS_OUTLINED, ft.Icons.SETTINGS_SHARP, self.settings_page),
