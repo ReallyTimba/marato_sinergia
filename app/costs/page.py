@@ -1,7 +1,8 @@
 # app/costs/page.py
 """
-Costs & Aid Guidance UI Page (Flet 1.1.4)
-视觉风格完全对齐 UIBuilder / ui_theme.py（深海蓝绿渐变卡片、低视觉疲劳、温和无压力引导）。
+Costs & Aid Guidance UI Page (Flet 1.1.4).
+Matches the calm blue-green visual style of UIBuilder / ui_theme.py with low-stress,
+supportive phrasing and a collapsible bottom report for hidden-cost figures.
 """
 from __future__ import annotations
 
@@ -35,6 +36,7 @@ from app.costs.db_helper import (
     delete_expense,
     ensure_schema,
     get_costs_snapshot,
+    get_expenses,
     save_eq5d,
     set_disease_type,
     set_privacy_consent,
@@ -50,7 +52,7 @@ from app.ui.ui_theme import (
     make_input_border,
 )
 
-# 柔和护眼等级配色（避免刺眼大红）
+# Soft severity colors to avoid harsh alarmist reds
 LEVEL_STYLE = {
     'info':   ('#2ED1BA', '#1A2ED1BA', ft.Icons.TIPS_AND_UPDATES_OUTLINED),
     'medium': ('#F4C56A', '#1FF4C56A', ft.Icons.SCHEDULE_ROUNDED),
@@ -59,14 +61,14 @@ LEVEL_STYLE = {
 
 
 class CostsPage:
-    """独立封装的补助向导与照护规划页面，通过 .control 挂载进 UIBuilder。"""
+    """Self-contained aid guidance and care planning screen mounted via `.control` in UIBuilder."""
 
     def __init__(self, app, lang: str | None = None):
         ensure_schema()
         self.app = app
         self.lang = lang or Database.get_lang()
 
-        # 交互展开状态
+        # Interactive UI expansion & draft states
         self._eq5d_active = False
         self._eq5d_step = 0
         self._eq5d_draft: dict[str, int] = {}
@@ -77,8 +79,15 @@ class CostsPage:
 
         self._show_exp_form = False
         self._selected_exp_cat = 'therapy'
-        self._exp_draft: dict[str, str] = {'hours': '5', 'amount': '45', 'desc': ''}
+        self._exp_draft: dict[str, str] = {'hours': '5', 'amount': '45', 'date': '', 'desc': ''}
 
+        # Secondary full-history subview state (SQLite date range & category filter)
+        self._show_exp_history = False
+        self._hist_start: str = ''
+        self._hist_end: str = ''
+        self._hist_cat: str = 'all'
+
+        self._plan_info_open = False
         self._report_expanded = False
 
         self._body = ft.Column(spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
@@ -93,27 +102,42 @@ class CostsPage:
         )
         self.refresh(update_page=False)
 
-    # ------------------------------------------------------------------ 刷新主控
+    # ------------------------------------------------------------------ refresh controller
 
     def refresh(self, lang: str | None = None, update_page: bool = True) -> None:
         ensure_schema()
         self.lang = lang or self.lang or Database.get_lang()
-        snap = get_costs_snapshot()
 
-        self._body.controls = [
-            self._build_header(snap),
-            self._build_eq5d_section(snap),
-            self._build_advisor_section(snap),
-            self._build_benchmark_tiles(snap),
-            self._build_aids_tracker_section(snap),
-            self._build_expenses_section(snap),
-            self._build_hidden_cost_report_section(snap),
-            ft.Container(height=20),
-        ]
+        if self._show_exp_history:
+            self._body.controls = [
+                self._build_expense_history_view(),
+                ft.Container(height=20),
+            ]
+        else:
+            snap = get_costs_snapshot()
+            self._body.controls = [
+                self._build_header(snap),
+                self._build_eq5d_section(snap),
+                self._build_advisor_section(snap),
+                self._build_benchmark_tiles(snap),
+                self._build_aids_tracker_section(snap),
+                self._build_expenses_section(snap),
+                self._build_hidden_cost_report_section(snap),
+                ft.Container(height=20),
+            ]
         if update_page and getattr(self.app, 'page', None):
             self.app.page.update()
 
-    # ------------------------------------------------------------------ 通用小组件
+    # ------------------------------------------------------------------ shared UI helpers
+
+    @staticmethod
+    def _normalize_date(raw: str) -> str:
+        """Normalize flexible date input (e.g. '2026-4-5' or '2026/04/05') to ISO 'YYYY-MM-DD'."""
+        cleaned = raw.strip().replace('/', '-').replace('.', '-')
+        parts = cleaned.split('-')
+        if len(parts) == 3 and all(p.isdigit() for p in parts):
+            return datetime.date(int(parts[0]), int(parts[1]), int(parts[2])).isoformat()
+        return datetime.date.fromisoformat(cleaned).isoformat()
 
     def _pill_button(self, label: str, icon, on_click, primary: bool = True):
         return ft.Button(
@@ -157,11 +181,12 @@ class CostsPage:
             )
         return ft.Row(chips, wrap=True, spacing=8, run_spacing=8)
 
-    def _text_field(self, label: str, value: str = '', hint: str = ''):
+    def _text_field(self, label: str, value: str = '', hint: str = '', width: int | None = None, on_submit=None):
         return ft.TextField(
             label=label,
             value=value,
             hint_text=hint,
+            width=width,
             text_size=13,
             color=ft.Colors.WHITE,
             cursor_color=ACCENT,
@@ -171,6 +196,7 @@ class CostsPage:
             label_style=ft.TextStyle(color=ft.Colors.WHITE_70, size=12),
             hint_style=ft.TextStyle(color=ft.Colors.WHITE_54, size=12),
             content_padding=ft.Padding.symmetric(horizontal=12, vertical=10),
+            on_submit=on_submit,
         )
 
     def _toast(self, message: str):
@@ -188,7 +214,7 @@ class CostsPage:
             snack.open = True
             page.update()
 
-    # ------------------------------------------------------------------ 1. 顶部标题与病种胶囊
+    # ------------------------------------------------------------------ 1. Header & condition selector
 
     def _build_header(self, snap: dict) -> ft.Control:
         lang = self.lang
@@ -231,7 +257,7 @@ class CostsPage:
             ),
         )
 
-    # ------------------------------------------------------------------ 2. EQ-5D-5L 15秒快速自检卡片
+    # ------------------------------------------------------------------ 2. EQ-5D-5L 15-second quick check-in
 
     def _build_eq5d_section(self, snap: dict) -> ft.Control:
         lang = self.lang
@@ -245,7 +271,7 @@ class CostsPage:
         def _start_wizard(_e):
             self._eq5d_active = True
             self._eq5d_step = 0
-            # 默认带出上一次的答案，方便微调
+            # Pre-populate with previous scores for quick adjustment
             self._eq5d_draft = dict(eq['scores']) if eq else {d: 1 for d in DIMENSIONS}
             self.refresh()
 
@@ -293,7 +319,7 @@ class CostsPage:
                 )
             )
 
-        # 如果触发了重测提醒（例如 daily_log 近期高疲劳或未测过），温和提示原因
+        # Show gentle reassessment reasons when triggered (e.g. recent high fatigue or first check-in)
         if reassess['recommend']:
             reason_lines = [ct(f'reassess_{r}', lang) for r in reassess['because']]
             items.append(
@@ -332,7 +358,7 @@ class CostsPage:
         )
 
     def _build_eq5d_wizard(self) -> ft.Control:
-        """一屏一题流式卡片：点击任意选项立即自动跳下一题，第 5 题点完直接存库刷新。"""
+        """One-question-per-step card flow: tapping an option advances automatically and saves on step 5."""
         lang = self.lang
         dim = DIMENSIONS[self._eq5d_step]
         current_val = self._eq5d_draft.get(dim, 1)
@@ -426,7 +452,7 @@ class CostsPage:
             alignment=ft.Alignment.TOP_LEFT,
         )
 
-    # ------------------------------------------------------------------ 3. 个性化补助顾问（可解释原因）
+    # ------------------------------------------------------------------ 3. Personalized aid advisor (interpretable reasons)
 
     def _build_advisor_section(self, snap: dict) -> ft.Control:
         lang = self.lang
@@ -519,18 +545,24 @@ class CostsPage:
             alignment=ft.Alignment.TOP_LEFT,
         )
 
-    # ------------------------------------------------------------------ 4. 温和双列参考磁贴（政府补贴优先展示）
+    # ------------------------------------------------------------------ 4. Reference planning tiles (public aid highlighted first)
 
     def _build_benchmark_tiles(self, snap: dict) -> ft.Control:
         lang = self.lang
         bm = snap['benchmark']
-        tier_label = ct(f"tier_{bm['suggested_aid_tier']}", lang)
+        eq = snap.get('eq5d')
+        tier_key = bm['suggested_aid_tier']
+        tier_label = ct(f'tier_{tier_key}', lang)
         source_label = ct(f"source_{bm['source_code']}", lang)
 
         aid_min = int(bm['public_aid_min_monthly_eur'])
         aid_max = int(bm['public_aid_max_monthly_eur'])
         aid_range_str = f'{aid_min} – {aid_max} €/m' if aid_min > 0 else f'≤ {aid_max} €/m'
         bench_str = f"~ {int(bm['benchmark_monthly_eur'])} €/m"
+
+        def _toggle_plan_info(_e):
+            self._plan_info_open = not self._plan_info_open
+            self.refresh()
 
         def _tile(icon, icon_col, title_txt, val_txt):
             return make_card(
@@ -561,37 +593,105 @@ class CostsPage:
                 padding=10,
             )
 
-        return ft.Column(
-            [
-                ft.Row(
+        children: list[ft.Control] = [
+            ft.Row(
+                [
+                    _tile(
+                        ft.Icons.SHIELD_OUTLINED,
+                        ACCENT,
+                        ct('plan_public_aid_label', lang, tier=tier_label),
+                        aid_range_str,
+                    ),
+                    _tile(
+                        ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED,
+                        SUN_ICON_COLOR,
+                        ct('plan_benchmark_label', lang),
+                        bench_str,
+                    ),
+                ],
+                spacing=10,
+            ),
+            ft.Text(
+                ct('plan_source_note', lang, source=source_label),
+                size=11,
+                color=ft.Colors.WHITE_54,
+                text_align=ft.TextAlign.CENTER,
+            ),
+            ft.Container(
+                on_click=_toggle_plan_info,
+                padding=ft.Padding.symmetric(vertical=2),
+                content=ft.Row(
                     [
-                        _tile(
-                            ft.Icons.SHIELD_OUTLINED,
-                            ACCENT,
-                            ct('plan_public_aid_label', lang, tier=tier_label),
-                            aid_range_str,
+                        ft.Icon(ft.Icons.INFO_OUTLINE_ROUNDED, size=14, color=ICON_COLOR),
+                        ft.Text(
+                            ct('plan_explain_toggle', lang),
+                            size=11,
+                            weight=ft.FontWeight.W_500,
+                            color=ICON_COLOR,
                         ),
-                        _tile(
-                            ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED,
-                            SUN_ICON_COLOR,
-                            ct('plan_benchmark_label', lang),
-                            bench_str,
+                        ft.Icon(
+                            ft.Icons.EXPAND_LESS_ROUNDED if self._plan_info_open else ft.Icons.EXPAND_MORE_ROUNDED,
+                            size=16,
+                            color=ICON_COLOR,
                         ),
                     ],
-                    spacing=10,
+                    spacing=4,
+                    alignment=ft.MainAxisAlignment.CENTER,
                 ),
-                ft.Text(
-                    ct('plan_source_note', lang, source=source_label),
-                    size=11,
-                    color=ft.Colors.WHITE_54,
-                    text_align=ft.TextAlign.CENTER,
-                ),
-            ],
+            ),
+        ]
+
+        if self._plan_info_open:
+            if eq:
+                tier_explain = ct(
+                    'plan_explain_tier_eq5d',
+                    lang,
+                    severity=ct(f"severity_{eq['severity']}", lang),
+                    utility=f"{eq['utility']:.2f}",
+                    tier=tier_label,
+                )
+            else:
+                tier_explain = ct('plan_explain_tier_default', lang, tier=tier_label)
+
+            if tier_key == 'disability_33':
+                aid_explain = ct('plan_explain_aid_33', lang)
+            elif tier_key == 'grado_iii_plus':
+                aid_explain = ct('plan_explain_aid_ela3', lang)
+            else:
+                aid_explain = ct('plan_explain_aid_saad', lang)
+
+            bench_explain = ct(
+                'plan_explain_bench',
+                lang,
+                monthly=int(bm['benchmark_monthly_eur']),
+                annual=int(bm['benchmark_annual_eur']),
+                source=source_label,
+            )
+
+            children.append(
+                ft.Container(
+                    padding=12,
+                    border_radius=12,
+                    bgcolor='#1A2ED1BA',
+                    border=ft.Border.all(1, BORDER_COLOR),
+                    content=ft.Column(
+                        [
+                            ft.Text(f'• {tier_explain}', size=11, color=ft.Colors.WHITE_70),
+                            ft.Text(f'• {aid_explain}', size=11, color=ft.Colors.WHITE_70),
+                            ft.Text(f'• {bench_explain}', size=11, color=ft.Colors.WHITE_70),
+                        ],
+                        spacing=4,
+                    ),
+                )
+            )
+
+        return ft.Column(
+            children,
             spacing=4,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
 
-    # ------------------------------------------------------------------ 5. 补助排队进度追踪卡片
+    # ------------------------------------------------------------------ 5. Aid application waiting-time tracker
 
     def _build_aids_tracker_section(self, snap: dict) -> ft.Control:
         lang = self.lang
@@ -614,7 +714,7 @@ class CostsPage:
                 if item.get('name'):
                     type_txt = f"{type_txt} · {item['name']}"
 
-                # 进度条以 261 天加泰平均线为满格参考
+                # Progress bar scaled against Catalonia's 261-day average wait benchmark
                 ratio = min(1.0, days / float(CATALONIA_AVG_WAIT_DAYS))
                 bar_col = (
                     '#F28B82' if days > LEGAL_MAX_WAIT_DAYS and status == 'pending'
@@ -739,18 +839,11 @@ class CostsPage:
             self._show_aid_form = False
             self.refresh()
 
-        def _normalize_date(raw: str) -> str:
-            cleaned = raw.strip().replace('/', '-').replace('.', '-')
-            parts = cleaned.split('-')
-            if len(parts) == 3 and all(p.isdigit() for p in parts):
-                return datetime.date(int(parts[0]), int(parts[1]), int(parts[2])).isoformat()
-            return datetime.date.fromisoformat(cleaned).isoformat()
-
         def _save(_e):
             raw_applied = (applied_tf.value or '').strip() or today_str
             raw_resolved = (resolved_tf.value or '').strip()
             try:
-                applied_val = _normalize_date(raw_applied)
+                applied_val = self._normalize_date(raw_applied)
             except ValueError:
                 applied_tf.border_color = '#F28B82'
                 if getattr(self.app, 'page', None):
@@ -759,7 +852,7 @@ class CostsPage:
             resolved_val = None
             if raw_resolved:
                 try:
-                    resolved_val = _normalize_date(raw_resolved)
+                    resolved_val = self._normalize_date(raw_resolved)
                 except ValueError:
                     resolved_tf.border_color = '#F28B82'
                     if getattr(self.app, 'page', None):
@@ -819,15 +912,58 @@ class CostsPage:
             ),
         )
 
-    # ------------------------------------------------------------------ 6. 照护与健康支出备忘录（配温和环形图）
+    # ------------------------------------------------------------------ 6. Care & health expense log (donut chart + top 3 + secondary history view)
+
+    def _build_expense_row(self, r: dict) -> ft.Control:
+        lang = self.lang
+        rid = r['id']
+        cat = r.get('category') or 'other'
+        is_care = cat == 'care' and (r.get('hours') or 0) > 0 and not (r.get('amount') or 0)
+        val_str = f"{r['hours']:.1f} h" if is_care else f"{float(r.get('amount') or 0):.2f} €"
+        desc = f" · {r['description']}" if r.get('description') else ''
+
+        return ft.Container(
+            padding=ft.Padding.symmetric(horizontal=10, vertical=6),
+            border_radius=10,
+            bgcolor='#14FFFFFF',
+            content=ft.Row(
+                [
+                    ft.Column(
+                        [
+                            ft.Text(
+                                f"{ct(f'cat_{cat}', lang)}{desc}",
+                                size=12,
+                                weight=ft.FontWeight.W_500,
+                                color=ft.Colors.WHITE,
+                            ),
+                            ft.Text(r['date'], size=11, color=ft.Colors.WHITE_54),
+                        ],
+                        spacing=1,
+                        expand=True,
+                    ),
+                    ft.Text(val_str, size=13, weight=ft.FontWeight.W_600, color=ACCENT),
+                    ft.IconButton(
+                        icon=ft.Icons.DELETE_OUTLINE,
+                        icon_size=16,
+                        icon_color=ft.Colors.WHITE_54,
+                        on_click=lambda e, i=rid: (delete_expense(i), self.refresh()),
+                    ),
+                ]
+            ),
+        )
 
     def _build_expenses_section(self, snap: dict) -> ft.Control:
         lang = self.lang
         exp_sum = snap['expenses_summary']
-        exp_rows = snap['expenses_rows'][:6]  # 展示最近 6 条，保持界面清爽
+        all_rows = snap['expenses_rows']
+        recent_rows = all_rows[:3]  # Keep main card compact by showing only the 3 most recent entries
 
         def _toggle_exp(_e):
             self._show_exp_form = not self._show_exp_form
+            self.refresh()
+
+        def _open_history(_e):
+            self._show_exp_history = True
             self.refresh()
 
         blocks: list[ft.Control] = [
@@ -853,7 +989,7 @@ class CostsPage:
         if not exp_sum['has_records']:
             blocks.append(ft.Text(ct('exp_empty', lang), size=12, color=ft.Colors.WHITE_60))
         else:
-            # 用项目自带的环形图温和展示分类结构（不展示刺眼总金额大字）
+            # Donut chart showing category proportions only (euro totals stay in the bottom report)
             localized_cats = {
                 ct(f'cat_{k}', lang): v for k, v in exp_sum['by_category'].items()
             }
@@ -867,47 +1003,33 @@ class CostsPage:
                 )
                 self._strip_pie_legend_amounts(chart_ctrl)
                 blocks.append(ft.Container(chart_ctrl, padding=ft.Padding.symmetric(vertical=4)))
+                blocks.append(
+                    ft.Text(
+                        ct('exp_chart_weight_note', lang, rate=f"{exp_sum['care_hourly_rate']:.2f}"),
+                        size=11,
+                        color=ft.Colors.WHITE_54,
+                        text_align=ft.TextAlign.CENTER,
+                    )
+                )
             except Exception:
                 pass
 
-            for r in exp_rows:
-                rid = r['id']
-                cat = r.get('category') or 'other'
-                is_care = cat == 'care' and (r.get('hours') or 0) > 0 and not (r.get('amount') or 0)
-                val_str = f"{r['hours']:.1f} h" if is_care else f"{float(r.get('amount') or 0):.2f} €"
-                desc = f" · {r['description']}" if r.get('description') else ''
+            for r in recent_rows:
+                blocks.append(self._build_expense_row(r))
 
-                blocks.append(
-                    ft.Container(
-                        padding=ft.Padding.symmetric(horizontal=10, vertical=6),
-                        border_radius=10,
-                        bgcolor='#14FFFFFF',
-                        content=ft.Row(
-                            [
-                                ft.Column(
-                                    [
-                                        ft.Text(
-                                            f"{ct(f'cat_{cat}', lang)}{desc}",
-                                            size=12,
-                                            weight=ft.FontWeight.W_500,
-                                            color=ft.Colors.WHITE,
-                                        ),
-                                        ft.Text(r['date'], size=11, color=ft.Colors.WHITE_54),
-                                    ],
-                                    spacing=1,
-                                    expand=True,
-                                ),
-                                ft.Text(val_str, size=13, weight=ft.FontWeight.W_600, color=ACCENT),
-                                ft.IconButton(
-                                    icon=ft.Icons.DELETE_OUTLINE,
-                                    icon_size=16,
-                                    icon_color=ft.Colors.WHITE_54,
-                                    on_click=lambda e, i=rid: (delete_expense(i), self.refresh()),
-                                ),
-                            ]
-                        ),
-                    )
+            blocks.append(
+                ft.Row(
+                    [
+                        self._pill_button(
+                            ct('exp_btn_view_all', lang, count=len(all_rows)),
+                            ft.Icons.HISTORY_ROUNDED,
+                            _open_history,
+                            primary=False,
+                        )
+                    ],
+                    alignment=ft.MainAxisAlignment.END,
                 )
+            )
 
         return make_card(
             ft.Column(blocks, spacing=10, horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
@@ -915,9 +1037,141 @@ class CostsPage:
             alignment=ft.Alignment.TOP_LEFT,
         )
 
+    def _build_expense_history_view(self) -> ft.Control:
+        """Secondary subview querying SQLite expenses by date range and category."""
+        lang = self.lang
+        from_tf = self._text_field(
+            ct('hist_from', lang),
+            value=self._hist_start,
+            width=210,
+            on_submit=lambda e: _apply_filter(e),
+        )
+        to_tf = self._text_field(
+            ct('hist_to', lang),
+            value=self._hist_end,
+            width=210,
+            on_submit=lambda e: _apply_filter(e),
+        )
+
+        def _back(_e):
+            self._show_exp_history = False
+            self.refresh()
+
+        def _apply_filter(_e=None):
+            raw_from = (from_tf.value or '').strip()
+            raw_to = (to_tf.value or '').strip()
+            norm_from = ''
+            norm_to = ''
+            if raw_from:
+                try:
+                    norm_from = self._normalize_date(raw_from)
+                except ValueError:
+                    from_tf.border_color = '#F28B82'
+                    if getattr(self.app, 'page', None):
+                        self.app.page.update()
+                    return
+            if raw_to:
+                try:
+                    norm_to = self._normalize_date(raw_to)
+                except ValueError:
+                    to_tf.border_color = '#F28B82'
+                    if getattr(self.app, 'page', None):
+                        self.app.page.update()
+                    return
+            self._hist_start = norm_from
+            self._hist_end = norm_to
+            self.refresh()
+
+        def _clear_filter(_e):
+            self._hist_start = ''
+            self._hist_end = ''
+            self._hist_cat = 'all'
+            self.refresh()
+
+        def _pick_hist_cat(cat_key: str):
+            self._hist_cat = cat_key
+            _apply_filter()
+
+        rows = get_expenses(
+            start=self._hist_start or None,
+            end=self._hist_end or None,
+        )
+        if self._hist_cat != 'all':
+            rows = [r for r in rows if (r.get('category') or 'other') == self._hist_cat]
+
+        cat_options = [
+            ('all', ct('hist_cat_all', lang)),
+            *[(c, ct(f'cat_{c}', lang)) for c in EXPENSE_CATEGORIES],
+        ]
+
+        header_bar = ft.Container(
+            padding=ft.Padding(left=4, right=4, top=20, bottom=4),
+            content=ft.Row(
+                [
+                    self._pill_button(ct('hist_back', lang), ft.Icons.ARROW_BACK_ROUNDED, _back, primary=False),
+                    ft.Text(
+                        ct('hist_title', lang),
+                        size=20,
+                        weight=ft.FontWeight.BOLD,
+                        color=ft.Colors.WHITE,
+                        expand=True,
+                    ),
+                ],
+                spacing=10,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+        )
+
+        filter_card = make_card(
+            ft.Column(
+                [
+                    ft.Row([from_tf, to_tf], wrap=True, spacing=10, run_spacing=8),
+                    self._chip_selector(cat_options, selected_key=self._hist_cat, on_pick=_pick_hist_cat),
+                    ft.Row(
+                        [
+                            ft.Text(
+                                ct('hist_count', lang, count=len(rows)),
+                                size=12,
+                                color=ft.Colors.WHITE_70,
+                                expand=True,
+                            ),
+                            ft.TextButton(
+                                ct('hist_btn_clear', lang),
+                                style=ft.ButtonStyle(color=ft.Colors.WHITE_70),
+                                on_click=_clear_filter,
+                            ),
+                            self._pill_button(ct('hist_btn_search', lang), ft.Icons.SEARCH_ROUNDED, _apply_filter),
+                        ],
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                ],
+                spacing=10,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+            ),
+            padding=16,
+            alignment=ft.Alignment.TOP_LEFT,
+        )
+
+        list_items: list[ft.Control] = (
+            [self._build_expense_row(r) for r in rows]
+            if rows
+            else [ft.Text(ct('hist_no_match', lang), size=12, color=ft.Colors.WHITE_60)]
+        )
+        list_card = make_card(
+            ft.Column(list_items, spacing=8, horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
+            padding=16,
+            alignment=ft.Alignment.TOP_LEFT,
+        )
+
+        return ft.Column(
+            [header_bar, filter_card, list_card],
+            spacing=12,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+
     @staticmethod
     def _strip_pie_legend_amounts(ctrl) -> None:
-        """在主界面环形图图例中隐去欧元金额，仅保留温和的结构百分比（如 'Cures informals · 51%'）。"""
+        """Strip euro amounts from the main-page pie chart legend, keeping only percentages (e.g. 'Cures informals · 51%')."""
         val = getattr(ctrl, 'value', None)
         if isinstance(val, str) and ' ·  (' in val and val.endswith(')'):
             ctrl.value = val.replace(' ·  (', ' · ')[:-1]
@@ -929,21 +1183,27 @@ class CostsPage:
 
     def _build_inline_expense_form(self) -> ft.Control:
         lang = self.lang
+        today_str = datetime.date.today().isoformat()
         is_care = self._selected_exp_cat == 'care'
         val_tf = self._text_field(
             ct('exp_field_hours', lang) if is_care else ct('exp_field_amount', lang),
             value=self._exp_draft.get('hours', '5') if is_care else self._exp_draft.get('amount', '45'),
         )
+        date_tf = self._text_field(
+            ct('exp_field_date', lang),
+            value=self._exp_draft.get('date') or today_str,
+        )
         desc_tf = self._text_field(ct('exp_field_desc', lang), value=self._exp_draft.get('desc', ''))
 
         def _pick_cat(c: str):
             self._exp_draft['hours' if is_care else 'amount'] = val_tf.value or ''
+            self._exp_draft['date'] = date_tf.value or ''
             self._exp_draft['desc'] = desc_tf.value or ''
             self._selected_exp_cat = c
             self.refresh()
 
         def _cancel_exp(_e):
-            self._exp_draft = {'hours': '5', 'amount': '45', 'desc': ''}
+            self._exp_draft = {'hours': '5', 'amount': '45', 'date': '', 'desc': ''}
             self._show_exp_form = False
             self.refresh()
 
@@ -954,11 +1214,24 @@ class CostsPage:
                 return
             if num <= 0:
                 return
+            raw_date = (date_tf.value or '').strip() or today_str
+            try:
+                date_val = self._normalize_date(raw_date)
+            except ValueError:
+                date_tf.border_color = '#F28B82'
+                if getattr(self.app, 'page', None):
+                    self.app.page.update()
+                return
             if is_care:
-                add_expense('care', amount=0.0, hours=num, description=(desc_tf.value or '').strip())
+                add_expense('care', amount=0.0, hours=num, date=date_val, description=(desc_tf.value or '').strip())
             else:
-                add_expense(self._selected_exp_cat, amount=num, description=(desc_tf.value or '').strip())
-            self._exp_draft = {'hours': '5', 'amount': '45', 'desc': ''}
+                add_expense(
+                    self._selected_exp_cat,
+                    amount=num,
+                    date=date_val,
+                    description=(desc_tf.value or '').strip(),
+                )
+            self._exp_draft = {'hours': '5', 'amount': '45', 'date': '', 'desc': ''}
             self._show_exp_form = False
             self.refresh()
 
@@ -977,6 +1250,7 @@ class CostsPage:
             )
         items.extend(
             [
+                date_tf,
                 desc_tf,
                 ft.Row(
                     [
@@ -1000,7 +1274,7 @@ class CostsPage:
             content=ft.Column(items, spacing=8),
         )
 
-    # ------------------------------------------------------------------ 7. 底部折叠区：社工评估与政策研究报告（心理减压隔离 + GDPR）
+    # ------------------------------------------------------------------ 7. Collapsible bottom section: social work & policy report (GDPR)
 
     def _build_hidden_cost_report_section(self, snap: dict) -> ft.Control:
         lang = self.lang
@@ -1065,7 +1339,7 @@ class CostsPage:
         if not self._report_expanded:
             return make_card(header, padding=14, alignment=ft.Alignment.TOP_LEFT)
 
-        # 展开后的内容：严格遵守 GDPR 颗粒度授权
+        # Expanded content: strictly gated by granular GDPR consents
         share_ok = consents['share_professional']
         research_ok = consents['research']
 
@@ -1101,6 +1375,8 @@ class CostsPage:
                 ft.Text(ct('report_consent_warning', lang), size=12, color='#F4C56A')
             )
         else:
+            rate_str = f"{wait.get('care_hourly_rate', LEGAL_CARE_HOURLY_EUR):.2f}"
+            basis_key = 'report_basis_benchmark' if wait.get('using_benchmark_fallback', True) else 'report_basis_recorded'
             detail_controls.extend(
                 [
                     ft.Container(
@@ -1127,12 +1403,18 @@ class CostsPage:
                                         lang,
                                         direct=f"{wait['assumed_direct_eur']:.2f}",
                                         hours=wait['assumed_care_hours'],
+                                        rate=rate_str,
                                         care=f"{wait['assumed_care_eur']:.2f}",
                                     ),
                                     size=12,
                                     color=ft.Colors.WHITE_70,
                                 ),
                                 ft.Divider(height=10, color=DIVIDER_COLOR),
+                                ft.Text(
+                                    ct(basis_key, lang, monthly=f"{wait['effective_monthly_eur']:.0f}"),
+                                    size=11,
+                                    color=ICON_COLOR,
+                                ),
                                 ft.Text(
                                     ct(
                                         'report_policy_comparison',

@@ -1,7 +1,7 @@
 # app/costs/db_helper.py
 """
-Costs 模块数据库粘合层与状态总管 (Repository & Orchestrator)
-负责对接 app.db_manager.Database，并将数据喂给 eq5d / aids / calculator 三个纯逻辑引擎。
+Database repository and state orchestrator for the Costs & Aid Guidance module.
+Bridges `app.db_manager.Database` with the pure logic engines (`eq5d`, `aids`, `calculator`).
 """
 from __future__ import annotations
 
@@ -43,8 +43,8 @@ _READY_DB_FILE: str | None = None
 
 def ensure_schema() -> None:
     """
-    确保 eq5d_log 表与 disease_type 设置列已注册并在当前 SQLite 文件中建好。
-    即使主分支的 db_manager.py 尚未合入新字段，或测试时切换了 DB_FILE，也能自动补齐。
+    Ensure `eq5d_log`, `aids.updated_at`, and `logged.disease_type` are registered and migrated
+    in the active SQLite file (safe even when `Database.DB_FILE` is switched in tests).
     """
     global _READY_DB_FILE
     if _READY_DB_FILE == Database.DB_FILE:
@@ -67,7 +67,7 @@ def ensure_schema() -> None:
 
 
 def _now_precise() -> str:
-    """精确到微秒的 ISO 时间戳，确保同一秒内先后点击或测试也能严格区分顺序。"""
+    """Microsecond-precision ISO timestamp so same-second actions or tests remain strictly ordered."""
     return datetime.datetime.now().isoformat()
 
 
@@ -76,7 +76,7 @@ def _today_iso(today: str | None = None) -> str:
 
 
 # =====================================================================
-# 1. 基础设置：病种 (EM / ELA) 与 GDPR 隐私授权状态
+# 1. Settings: reference condition (EM / ELA) & GDPR privacy consents
 # =====================================================================
 
 def get_disease_type() -> str:
@@ -92,7 +92,7 @@ def set_disease_type(disease_type: str) -> None:
 
 
 def get_privacy_consents() -> dict[str, bool]:
-    """读取与社工报告导出、政策研究相关的 GDPR 授权状态。"""
+    """Read GDPR consent flags governing social-work report export and policy research sharing."""
     ensure_schema()
     all_consents = Database.get_consents()
     return {
@@ -108,11 +108,11 @@ def set_privacy_consent(purpose: str, granted: bool) -> None:
 
 
 # =====================================================================
-# 2. EQ-5D-5L 测评记录存取
+# 2. EQ-5D-5L assessment storage & retrieval
 # =====================================================================
 
 def save_eq5d(scores: dict, date: str | None = None, note: str = '') -> int:
-    """保存一次 EQ-5D-5L 测评结果，返回新增行 id。"""
+    """Save an EQ-5D-5L check-in row and return its new row id."""
     ensure_schema()
     clean = validate_scores(scores)
     profile = ''.join(str(clean[k]) for k in DIMENSIONS)
@@ -133,7 +133,7 @@ def save_eq5d(scores: dict, date: str | None = None, note: str = '') -> int:
 
 
 def get_eq5d_history() -> list[dict]:
-    """获取全部 EQ-5D 历史记录（按日期与写入先后严格升序排列）。"""
+    """Return all EQ-5D check-ins sorted strictly in chronological and insertion order."""
     ensure_schema()
     rows = Database.get_rows('eq5d_log', date_column='date')
     rows.sort(key=lambda r: (r.get('date') or '', r.get('id') or 0))
@@ -141,7 +141,7 @@ def get_eq5d_history() -> list[dict]:
 
 
 def get_latest_and_previous_eq5d() -> tuple[dict | None, dict | None]:
-    """返回 (最新一次记录, 上一次记录)，供恶化趋势对比。"""
+    """Return `(latest_row, previous_row)` for clinical decline comparison."""
     history = get_eq5d_history()
     if not history:
         return None, None
@@ -151,7 +151,7 @@ def get_latest_and_previous_eq5d() -> tuple[dict | None, dict | None]:
 
 
 # =====================================================================
-# 3. 开销与家庭照护记录 (expenses) 增删查
+# 3. Care & health expenses (`expenses` table) CRUD
 # =====================================================================
 
 def add_expense(
@@ -162,9 +162,9 @@ def add_expense(
     description: str = '',
 ) -> int:
     """
-    新增一笔疾病相关开销或家人无偿照护时长。
-    - 常规开销: add_expense('therapy', amount=45.0)
-    - 家人无偿照护: add_expense('care', amount=0.0, hours=10.0)
+    Insert a direct health expense or informal family-care hours entry.
+    - Direct expense: `add_expense('therapy', amount=45.0)`
+    - Informal family care: `add_expense('care', amount=0.0, hours=10.0)`
     """
     ensure_schema()
     return Database.add(
@@ -190,7 +190,7 @@ def get_expenses(start: str | None = None, end: str | None = None) -> list[dict]
 
 
 # =====================================================================
-# 4. 补助申请进度 (aids) 增删改查
+# 4. Aid applications (`aids` table) CRUD
 # =====================================================================
 
 def add_aid(
@@ -203,9 +203,9 @@ def add_aid(
     note: str = '',
 ) -> int:
     """
-    新增一条补助申请记录。
-    aid_type: 'disability' | 'dependency' | 'other'
-    status: 'pending' | 'granted' | 'denied'
+    Insert an aid application record.
+    `aid_type`: 'disability' | 'dependency' | 'other'
+    `status`: 'pending' | 'granted' | 'denied'
     """
     ensure_schema()
     ts = _now_precise()
@@ -224,7 +224,7 @@ def add_aid(
 
 
 def update_aid(aid_id: int, **fields) -> None:
-    """更新补助状态，如获批：update_aid(1, status='granted', resolved_on='2026-12-12', amount=315.9)"""
+    """Update aid fields, e.g. `update_aid(1, status='granted', resolved_on='2026-12-12', amount=315.9)`."""
     ensure_schema()
     allowed = {'type', 'name', 'applied_on', 'resolved_on', 'status', 'amount', 'note'}
     clean_fields = {k: v for k, v in fields.items() if k in allowed}
@@ -244,11 +244,11 @@ def get_aids() -> list[dict]:
 
 
 # =====================================================================
-# 5. 外部只读联动 (daily_log) 与 一站式页面状态总管
+# 5. Read-only `daily_log` integration & single-call UI snapshot
 # =====================================================================
 
 def get_recent_daily_logs(days: int = 14, today: str | None = None) -> list[dict]:
-    """只读读取队友 daily_log 表最近 N 天的记录（若无数据则返回空列表，绝不报错）。"""
+    """Read the last `days` rows from `daily_log` (returns `[]` safely if empty or unavailable)."""
     ensure_schema()
     try:
         end_dt = datetime.date.fromisoformat(_today_iso(today))
@@ -263,8 +263,8 @@ def get_costs_snapshot(
     today: str | None = None,
 ) -> dict:
     """
-    【UI 唯一需要调用的总管函数】
-    一次性读取数据库并运行全部三个计算引擎，返回页面渲染所需的完整字典。
+    Single entry point called by the UI: reads SQLite state and runs all three engines
+    (`eq5d`, `aids`, `calculator`), returning a complete dictionary ready for rendering.
     """
     today_str = _today_iso(today)
     disease_type = get_disease_type()
@@ -310,14 +310,14 @@ def get_costs_snapshot(
         'today': today_str,
         'disease_type': disease_type,
         'consents': consents,
-        # 1. EQ-5D 状态与重测提示
+        # 1. EQ-5D functional state & reassessment prompt
         'latest_eq5d_row': latest_row,
         'eq5d': eq5d_eval,
         'reassess': reassess_prompt,
-        # 2. 补助列表与行动建议
+        # 2. Aid tracker summary & personalized recommendations
         'aids': aids_summary,
         'recommendations': recommendations,
-        # 3. 温和参考基准、日常支出分类与底部折叠区的等待期隐性成本报告
+        # 3. Planning benchmark, expense breakdown, and waiting-period hidden-cost report
         'benchmark': benchmark,
         'expenses_rows': expenses_rows,
         'expenses_summary': expenses_summary,
