@@ -5,181 +5,511 @@
    "day": 0,
    "fatigue": 4,
    "sleep_hours": 8.5,
-   "steps": 4860
+   "steps": 4860,
+   "stress": 3,
+   "activity": 3,
+   "sleep_quality": 4,
+   "symptoms": "none"
   },
   {
    "day": 1,
    "fatigue": 4,
    "sleep_hours": 7.5,
-   "steps": 4880
+   "steps": 4880,
+   "stress": 4,
+   "activity": 2,
+   "sleep_quality": 4,
+   "symptoms": "none"
   },
   {
    "day": 2,
    "fatigue": 5,
    "sleep_hours": 8.5,
-   "steps": 6755
+   "steps": 6755,
+   "stress": 4,
+   "activity": 2,
+   "sleep_quality": 3,
+   "symptoms": "none"
   },
   {
    "day": 3,
    "fatigue": 5,
    "sleep_hours": null,
-   "steps": 5477
+   "steps": 5477,
+   "stress": 2,
+   "activity": 1,
+   "sleep_quality": 4,
+   "symptoms": "none"
   },
   {
    "day": 4,
    "fatigue": 3,
    "sleep_hours": 8.5,
-   "steps": 5959
+   "steps": 5959,
+   "stress": 4,
+   "activity": 3,
+   "sleep_quality": 4,
+   "symptoms": "none"
   },
   {
    "day": 5,
    "fatigue": 5,
    "sleep_hours": 6.5,
-   "steps": 2584
+   "steps": 2584,
+   "stress": 4,
+   "activity": 2,
+   "sleep_quality": 4,
+   "symptoms": "none"
   },
   {
    "day": 6,
    "fatigue": 4,
    "sleep_hours": 7.5,
-   "steps": 5658
+   "steps": 5658,
+   "stress": 1,
+   "activity": 2,
+   "sleep_quality": 3,
+   "symptoms": "none"
   },
   {
    "day": 7,
    "fatigue": 4,
    "sleep_hours": 8.5,
-   "steps": 4236
+   "steps": 4236,
+   "stress": 3,
+   "activity": 2,
+   "sleep_quality": 5,
+   "symptoms": "none"
   },
   {
    "day": 8,
    "fatigue": 5,
    "sleep_hours": 8.5,
-   "steps": 4208
+   "steps": 4208,
+   "stress": 5,
+   "activity": 2,
+   "sleep_quality": 3,
+   "symptoms": "none"
   },
   {
    "day": 9,
    "fatigue": 6,
    "sleep_hours": 8.5,
-   "steps": 6995
+   "steps": 6995,
+   "stress": 4,
+   "activity": 1,
+   "sleep_quality": 4,
+   "symptoms": "none"
   },
   {
    "day": 10,
    "fatigue": 4,
    "sleep_hours": 7.5,
-   "steps": 4683
+   "steps": 4683,
+   "stress": 1,
+   "activity": 2,
+   "sleep_quality": 4,
+   "symptoms": "none"
   },
   {
    "day": 11,
    "fatigue": 4,
    "sleep_hours": 8.5,
-   "steps": 5572
+   "steps": 5572,
+   "stress": 2,
+   "activity": 2,
+   "sleep_quality": 4,
+   "symptoms": "none"
   },
   {
    "day": 12,
    "fatigue": 4,
    "sleep_hours": 7.0,
-   "steps": 4419
+   "steps": 4419,
+   "stress": 4,
+   "activity": 1,
+   "sleep_quality": 4,
+   "symptoms": "none"
   },
   {
    "day": 13,
    "fatigue": 5,
    "sleep_hours": 7.5,
-   "steps": 5567
+   "steps": 5567,
+   "stress": 6,
+   "activity": 1,
+   "sleep_quality": 3,
+   "symptoms": "none"
   },
   {
    "day": 14,
    "fatigue": 5,
    "sleep_hours": 7.0,
-   "steps": 5272
+   "steps": 5272,
+   "stress": 4,
+   "activity": 1,
+   "sleep_quality": 3,
+   "symptoms": "none"
   },
   {
    "day": 15,
    "fatigue": 7,
    "sleep_hours": 6.0,
-   "steps": 2917
+   "steps": 2917,
+   "stress": 8,
+   "activity": 1,
+   "sleep_quality": 3,
+   "symptoms": "numbness,cognition",
+   "symptoms_over_24h": 0,
+   "note": {
+    "ca": "Setmana dura a la feina, poc descans.",
+    "es": "Semana dura en el trabajo, poco descanso.",
+    "en": "Hard week at work, little rest."
+   }
   },
   {
    "day": 16,
    "fatigue": 6,
    "sleep_hours": 6.5,
-   "steps": 4146
+   "steps": 4146,
+   "stress": 5,
+   "activity": 0,
+   "sleep_quality": 3,
+   "symptoms": "cognition",
+   "symptoms_over_24h": 0
   },
   {
    "day": 17,
    "fatigue": 6,
    "sleep_hours": 6.0,
-   "steps": 4641
+   "steps": 4641,
+   "stress": 5,
+   "activity": 0,
+   "sleep_quality": 3,
+   "symptoms": "none"
   },
   {
    "day": 18,
    "fatigue": 7,
    "sleep_hours": 8.0,
-   "steps": 5560
+   "steps": 5560,
+   "stress": 7,
+   "activity": 0,
+   "sleep_quality": 3,
+   "symptoms": "numbness",
+   "symptoms_over_24h": 0
   },
   {
    "day": 19,
    "fatigue": 6,
    "sleep_hours": 7.5,
-   "steps": 1451
+   "steps": 1451,
+   "stress": 5,
+   "activity": 0,
+   "sleep_quality": 3,
+   "symptoms": "numbness,cognition",
+   "symptoms_over_24h": 0
   },
   {
    "day": 20,
    "fatigue": 7,
    "sleep_hours": 7.0,
-   "steps": 2720
+   "steps": 2720,
+   "stress": 4,
+   "activity": 1,
+   "sleep_quality": 3,
+   "symptoms": "cognition",
+   "symptoms_over_24h": 0
   },
   {
    "day": 21,
    "fatigue": 5,
    "sleep_hours": 6.5,
-   "steps": 2603
+   "steps": 2603,
+   "stress": 5,
+   "activity": 2,
+   "sleep_quality": 2,
+   "symptoms": "cognition",
+   "symptoms_over_24h": 0
   },
   {
    "day": 22,
    "fatigue": 6,
    "sleep_hours": 6.0,
-   "steps": 2113
+   "steps": 2113,
+   "stress": 4,
+   "activity": 1,
+   "sleep_quality": 3,
+   "symptoms": "balance",
+   "symptoms_over_24h": 0
   },
   {
    "day": 23,
    "fatigue": 5,
    "sleep_hours": 9.0,
-   "steps": 6067
+   "steps": 6067,
+   "stress": 2,
+   "activity": 2,
+   "sleep_quality": 3,
+   "symptoms": "none"
   },
   {
    "day": 24,
    "fatigue": 3,
    "sleep_hours": 6.0,
-   "steps": 5736
+   "steps": 5736,
+   "stress": 2,
+   "activity": 1,
+   "sleep_quality": 4,
+   "symptoms": "none",
+   "note": {
+    "ca": "Sessi\u00f3 de fisio i passeig curt: millor.",
+    "es": "Sesi\u00f3n de fisio y paseo corto: mejor.",
+    "en": "Physio session and a short walk: better."
+   }
   },
   {
    "day": 25,
    "fatigue": 3,
    "sleep_hours": 7.0,
-   "steps": 6666
+   "steps": 6666,
+   "stress": 3,
+   "activity": 2,
+   "sleep_quality": 3,
+   "symptoms": "none"
   },
   {
    "day": 26,
    "fatigue": 5,
    "sleep_hours": 8.0,
-   "steps": 5568
+   "steps": 5568,
+   "stress": 2,
+   "activity": 1,
+   "sleep_quality": 3,
+   "symptoms": "none"
   },
   {
    "day": 27,
    "fatigue": 5,
    "sleep_hours": 9.5,
-   "steps": 6128
+   "steps": 6128,
+   "stress": 3,
+   "activity": 2,
+   "sleep_quality": 3,
+   "symptoms": "none"
   },
   {
    "day": 28,
    "fatigue": 5,
    "sleep_hours": 8.5,
-   "steps": 2847
+   "steps": 2847,
+   "stress": 4,
+   "activity": 2,
+   "sleep_quality": 4,
+   "symptoms": "none"
   },
   {
    "day": 29,
    "fatigue": 6,
    "sleep_hours": 9.0,
-   "steps": 5994
+   "steps": 5994,
+   "stress": 6,
+   "activity": 1,
+   "sleep_quality": 4,
+   "symptoms": "none"
   }
- ]
+ ],
+ "costs": {
+  "expenses": [
+   {
+    "day": -27,
+    "category": "therapy",
+    "amount": 45.0,
+    "description": {
+     "ca": "Fisioter\u00e0pia",
+     "es": "Fisioterapia",
+     "en": "Physiotherapy"
+    }
+   },
+   {
+    "day": -20,
+    "category": "therapy",
+    "amount": 45.0,
+    "description": {
+     "ca": "Fisioter\u00e0pia",
+     "es": "Fisioterapia",
+     "en": "Physiotherapy"
+    }
+   },
+   {
+    "day": -13,
+    "category": "therapy",
+    "amount": 45.0,
+    "description": {
+     "ca": "Fisioter\u00e0pia",
+     "es": "Fisioterapia",
+     "en": "Physiotherapy"
+    }
+   },
+   {
+    "day": -6,
+    "category": "therapy",
+    "amount": 45.0,
+    "description": {
+     "ca": "Fisioter\u00e0pia",
+     "es": "Fisioterapia",
+     "en": "Physiotherapy"
+    }
+   },
+   {
+    "day": -27,
+    "category": "transport",
+    "amount": 8.4,
+    "description": {
+     "ca": "Taxi a la fisio",
+     "es": "Taxi a la fisio",
+     "en": "Taxi to physio"
+    }
+   },
+   {
+    "day": -20,
+    "category": "transport",
+    "amount": 8.4,
+    "description": {
+     "ca": "Taxi a la fisio",
+     "es": "Taxi a la fisio",
+     "en": "Taxi to physio"
+    }
+   },
+   {
+    "day": -13,
+    "category": "transport",
+    "amount": 8.4,
+    "description": {
+     "ca": "Taxi a la fisio",
+     "es": "Taxi a la fisio",
+     "en": "Taxi to physio"
+    }
+   },
+   {
+    "day": -6,
+    "category": "transport",
+    "amount": 8.4,
+    "description": {
+     "ca": "Taxi a la fisio",
+     "es": "Taxi a la fisio",
+     "en": "Taxi to physio"
+    }
+   },
+   {
+    "day": -18,
+    "category": "adaptation",
+    "amount": 185.0,
+    "description": {
+     "ca": "Barres al bany",
+     "es": "Barras en el ba\u00f1o",
+     "en": "Bathroom grab bars"
+    }
+   },
+   {
+    "day": -10,
+    "category": "other",
+    "amount": 12.3,
+    "description": {
+     "ca": "Copagament de medicaci\u00f3",
+     "es": "Copago de medicaci\u00f3n",
+     "en": "Medication co-payment"
+    }
+   },
+   {
+    "day": -26,
+    "category": "care",
+    "amount": 0.0,
+    "hours": 6.0,
+    "description": {
+     "ca": "Ajuda de la fam\u00edlia",
+     "es": "Ayuda de la familia",
+     "en": "Help from family"
+    }
+   },
+   {
+    "day": -19,
+    "category": "care",
+    "amount": 0.0,
+    "hours": 8.0,
+    "description": {
+     "ca": "Ajuda de la fam\u00edlia",
+     "es": "Ayuda de la familia",
+     "en": "Help from family"
+    }
+   },
+   {
+    "day": -12,
+    "category": "care",
+    "amount": 0.0,
+    "hours": 10.0,
+    "description": {
+     "ca": "Ajuda de la fam\u00edlia",
+     "es": "Ayuda de la familia",
+     "en": "Help from family"
+    }
+   },
+   {
+    "day": -5,
+    "category": "care",
+    "amount": 0.0,
+    "hours": 6.0,
+    "description": {
+     "ca": "Ajuda de la fam\u00edlia",
+     "es": "Ayuda de la familia",
+     "en": "Help from family"
+    }
+   }
+  ],
+  "aids": [
+   {
+    "type": "dependency",
+    "applied_day": -95,
+    "status": "pending",
+    "name": {
+     "ca": "Grau de depend\u00e8ncia",
+     "es": "Grado de dependencia",
+     "en": "Dependency grade"
+    }
+   },
+   {
+    "type": "disability",
+    "applied_day": -240,
+    "resolved_day": -40,
+    "status": "granted",
+    "name": {
+     "ca": "Certificat de discapacitat",
+     "es": "Certificado de discapacidad",
+     "en": "Disability certificate"
+    }
+   }
+  ],
+  "eq5d": [
+   {
+    "day": -60,
+    "scores": {
+     "mobility": 1,
+     "self_care": 1,
+     "usual_activities": 2,
+     "pain": 2,
+     "anxiety": 1
+    }
+   },
+   {
+    "day": -1,
+    "scores": {
+     "mobility": 2,
+     "self_care": 1,
+     "usual_activities": 3,
+     "pain": 2,
+     "anxiety": 2
+    }
+   }
+  ]
+ }
 }

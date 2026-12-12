@@ -3,7 +3,7 @@ import flet as ft
 from app.config import (
     APP_VERSION, BORDER_COLOR, BUTTON_BG,
     CONSENT_PURPOSES, CONTAINER_RADIUS, DIVIDER_COLOR,
-    ICON_COLOR, NAV_INDICATOR_COLOR, SURFACE_COLOR,
+    ICON_COLOR, NAV_INDICATOR_COLOR, SUN_ICON_COLOR, SURFACE_COLOR,
     SWITCH_ACTIVE, SWITCH_INACTIVE,
 )
 from app import gamification
@@ -90,6 +90,24 @@ class UIBuilder:
             inactive_track_color=SWITCH_INACTIVE,
             active_track_color=SWITCH_ACTIVE,
             on_change=lambda e: self.app.change_gamification(e),
+        )
+        # Example patient for presentations (app/demo_mode.py): session only, the real data is never touched
+        self.demo_switch = ft.CupertinoSwitch(
+            value=False,
+            inactive_track_color=SWITCH_INACTIVE,
+            active_track_color=SWITCH_ACTIVE,
+            on_change=lambda e: self.app.toggle_demo(e),
+        )
+        # shown as the page's app bar (outside the page content, so the tabs' layout and scroll stay as they are)
+        self.demo_ribbon = ft.AppBar(
+            leading=ft.Icon(ft.Icons.SLIDESHOW_ROUNDED, size=20, color='#0A2E3D'),
+            leading_width=44,
+            title=ft.Text(t('demo_ribbon', lang), size=14, weight=ft.FontWeight.W_700, color='#0A2E3D'),
+            title_spacing=0,
+            automatically_imply_leading=False,
+            toolbar_height=38,
+            bgcolor=SUN_ICON_COLOR,
+            elevation=0,
         )
         self.switches = ft.Column([
             ft.Row(
@@ -274,6 +292,23 @@ class UIBuilder:
                             shape=ft.RoundedRectangleBorder(radius=12),
                         ),
                         on_click=lambda e: self.app.confirm_delete_personal_data(e),
+                    ),
+                    ft.Divider(height=30, color=DIVIDER_COLOR),
+                    ft.Container(
+                        ft.Column(
+                            [
+                                ft.Row(
+                                    [ft.Text(t('demo_setting_label', lang), size=15, weight=ft.FontWeight.W_500,
+                                             color=ft.Colors.WHITE, expand=True),
+                                     self.demo_switch],
+                                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                ),
+                                ft.Text(t('demo_setting_info', lang), size=12, color=ft.Colors.WHITE_70),
+                            ],
+                            spacing=2,
+                        ),
+                        width=CONTROL_WIDTH,
                     ),
                     ft.Divider(height=30, color=ft.Colors.TRANSPARENT),
                     ft.Text(f'version: {APP_VERSION}', size=12, color=ft.Colors.WHITE_60),
