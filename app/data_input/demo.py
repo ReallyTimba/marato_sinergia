@@ -130,7 +130,7 @@ def main(page: ft.Page):
     page.add(ft.Column([
         ft.Row([select("View", ["quick", "all"], "quick", change_view),
                 select("Theme", list(THEMES), state["theme"], change_theme),
-                select("Language", ["ca", "es", "en"], "ca", change_language),
+                select("Language", ["ca", "es", "en"], "en", change_language),
                 ft.Switch(label="Dark", on_change=toggle_dark),
                 ft.Switch(label="Disabled", on_change=toggle_disabled),
                 ft.OutlinedButton("Load example", on_click=load_example),

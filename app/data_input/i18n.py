@@ -20,7 +20,7 @@ _STRINGS = {
            "other": "Add another", "progress": "{done} of {total}", "submit": "Save",
            "max": "Maximum {n} options", "increase": "Increase", "decrease": "Decrease"},
 }
-_locale = "ca"
+_locale = "en"
 
 
 def set_locale(code: str) -> None:
