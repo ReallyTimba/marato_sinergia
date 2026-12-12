@@ -22,9 +22,9 @@ Everyone should use the same Flet version (`flet==1.1.4`, pinned) — Flet's API
 ```
 main.py                 App class: loading weather, filling widgets, navigation
 app/
-  config.py             app name, version, colours, DB path
-  db_manager.py         Database (SQLite, one row of settings, as in UVify)
-  weather.py            Open-Meteo: search_city(), get_weather()  — no API key
+  config.py             app name, version, colours, DB path, consent purposes
+  db_manager.py         Database (SQLite): settings row + data tables (log, weather, expenses, aids, consents)
+  weather.py            Open-Meteo: search_city(), get_weather(), get_daily_weather(), get_daily_history() — no API key
   translations.py       t('key', lang) — en / es / ca
   ui/
     ui_builder.py       UIBuilder: all widgets and pages + navigation bar
@@ -54,11 +54,42 @@ not in each widget, so everything stays aligned.
 **Save a new setting.** Add a column to `Database.COLUMNS` (e.g. `'notifications': 'INTEGER DEFAULT 1'`),
 then `Database.set(notifications=0)` / `Database.get('notifications')`.
 Existing databases get the new column automatically on start — no need to delete `data.db1`.
-For data with many rows (one per day, etc.) create a new table in `Database.initialize()`.
+For data with many rows use the data tables below.
+
+**Store patient data.** The tables are described in `Database.TABLES` (`db_manager.py`). To add a field,
+add it there — existing databases get it on the next start, as with settings. A typo in a table or
+column name raises a clear `KeyError`.
+```python
+Database.save_day('daily_log', '2026-12-12', fatigue=6, sleep_hours=5.5)   # one row per day (create or update)
+Database.get_day('daily_log', '2026-12-12')                                # dict or None
+Database.add('expenses', date='2026-12-12', category='therapy', amount=45)  # returns the new id
+Database.add('aids', type='dependency', applied_on='2026-03-25')
+Database.update('aids', aid_id, resolved_on='2026-12-11', status='granted')
+Database.get_rows('daily_log', start='2026-11-01')                         # list of dicts, oldest first
+Database.get_rows('aids', date_column='applied_on')
+```
+Dates are `'YYYY-MM-DD'` strings. `daily_weather` is always metric (°C, hPa), whatever units the UI shows.
+
+**Consents.** Purposes are in `CONSENT_PURPOSES` (`config.py`): `health_data` is required; `weather_location`,
+`share_professional` and `research` are optional. Every answer is stored as a new row (history).
+```python
+Database.consent_needed()                 # True -> show the consent screen
+Database.set_consent('research', False)   # from the consent screen or Settings
+Database.get_consent('weather_location')  # True/False
+Database.get_consents()                   # {purpose: True/False}
+Database.delete_personal_data()           # right to erasure (keeps settings and consent history)
+```
+Bump `CONSENT_VERSION` when the consent texts change: `consent_needed()` becomes True again for everybody.
+Daily weather is saved only with the `weather_location` consent (`App._save_daily_weather()` in `main.py`).
+**Not done yet:** the data is not encrypted (SQLite is plain text) — see CLAUDE.md, section 8.7.
 
 **Use more weather data.** `weather.get_weather()` returns a plain dict. Add the variable to the
 request (`current` / `hourly` / `daily` params, names in the [Open-Meteo docs](https://open-meteo.com/en/docs))
 and to the returned dict. Past data: `ARCHIVE_URL` takes the same params plus `start_date` / `end_date`.
+For the model use `get_daily_weather(lat, lon)` (last days + tomorrow's forecast) and
+`get_daily_history(lat, lon, start, end)` (archive since 1940): both return rows ready for
+`Database.save_day('daily_weather', **row)`. New daily variables go in `weather.DAILY_VARS` and `Database.TABLES`.
+Open-Meteo is CC BY 4.0: keep the source text in Settings.
 
 **Add a text.** Add the key to `en`, `es` and `ca` in `translations.py`. A missing key falls back to English,
 so the app never crashes because of a missing translation. Language change needs an app restart (as in UVify).

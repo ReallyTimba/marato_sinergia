@@ -8,7 +8,7 @@ from app.db_manager import Database
 
 Database.initialize()   # must run before the UI imports (ui_builder reads the language from the DB)
 
-from app.config import APP_NAME, BG_COLOR
+from app.config import APP_NAME, BG_COLOR, WEATHER_PAST_DAYS
 from app.translations import t
 from app.ui.ui_banners import ErrorBanner
 from app.ui.ui_builder import UIBuilder, lang
@@ -69,6 +69,19 @@ class App:
             self.noconnection.show_screen()
             return
         self.process_weather_data(self.weather_data, show_page)
+        await self._save_daily_weather(coords)
+
+    async def _save_daily_weather(self, coords):
+        """Store recent daily weather + tomorrow's forecast for the model.
+        Only with the 'weather_location' consent; errors are ignored (we try again next time)."""
+        if not Database.get_consent('weather_location'):
+            return
+        try:
+            days = await asyncio.to_thread(weather.get_daily_weather, *coords, past_days=WEATHER_PAST_DAYS)
+        except (requests.exceptions.RequestException, KeyError, ValueError):
+            return
+        for day in days:
+            Database.save_day('daily_weather', lat=coords[0], lon=coords[1], **day)
 
     def process_weather_data(self, data, show_page=True):
         degrees = ' °C' if self.measure == 'metric' else ' °F'

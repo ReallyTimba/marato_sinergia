@@ -40,6 +40,7 @@ TRANSLATIONS = {
         'language': 'Language',
         'wx_clear': 'Clear sky', 'wx_cloudy': 'Partly cloudy', 'wx_overcast': 'Overcast', 'wx_fog': 'Fog',
         'wx_drizzle': 'Drizzle', 'wx_rain': 'Rain', 'wx_snow': 'Snow', 'wx_storm': 'Thunderstorm',
+        'weather_source': 'Weather data by Open-Meteo.com (CC BY 4.0)',
     },
 
     'es': {
@@ -74,6 +75,7 @@ TRANSLATIONS = {
         'language': 'Idioma',
         'wx_clear': 'Despejado', 'wx_cloudy': 'Parcialmente nublado', 'wx_overcast': 'Cubierto', 'wx_fog': 'Niebla',
         'wx_drizzle': 'Llovizna', 'wx_rain': 'Lluvia', 'wx_snow': 'Nieve', 'wx_storm': 'Tormenta',
+        'weather_source': 'Datos meteorológicos de Open-Meteo.com (CC BY 4.0)',
     },
 
     'ca': {
@@ -108,6 +110,7 @@ TRANSLATIONS = {
         'language': 'Idioma',
         'wx_clear': 'Cel serè', 'wx_cloudy': 'Parcialment ennuvolat', 'wx_overcast': 'Cobert', 'wx_fog': 'Boira',
         'wx_drizzle': 'Plugim', 'wx_rain': 'Pluja', 'wx_snow': 'Neu', 'wx_storm': 'Tempesta',
+        'weather_source': "Dades meteorològiques d'Open-Meteo.com (CC BY 4.0)",
     },
 }
 

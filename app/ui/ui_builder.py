@@ -235,6 +235,9 @@ class UIBuilder:
                                       on_click=lambda e: self.app.reset_city(e)),
                     ft.Divider(height=30, color=ft.Colors.TRANSPARENT),
                     ft.Text(f'version: {APP_VERSION}', size=12, color=ft.Colors.WHITE_60),
+                    # Open-Meteo data is CC BY 4.0: the source must be cited in the app
+                    ft.Text(t('weather_source', lang), size=12, color=ft.Colors.WHITE_60,
+                            text_align=ft.TextAlign.CENTER),
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             ),
