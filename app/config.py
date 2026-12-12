@@ -51,10 +51,8 @@ WEATHER_PAST_DAYS = 14
 # Evolution screen
 EVOLUTION_RANGES = (7, 14, 30)      # days offered in the range selector
 EVOLUTION_DEFAULT_RANGE = 14
-# Exported next-day model (numpy runtime). Task 2 (home forecast) uses the same file.
-DAILY_MODEL_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'ml', 'artifacts', 'daily_model.json')
 DEMO_PATIENT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'demo', 'demo_patient.json')
-FATIGUE_HIGH = 6                    # "high fatigue" line in the chart (same cut as the model: P(tomorrow >= 6))
+# The next-day model and its "high fatigue" cut live in app/prediction/ (daily_model.json).
 # The patient's day starts at this hour, not at midnight: logging at 1 a.m. is still about the day that
 # just ended. Shared by the daily log screen and the prediction, so both always mean the same "today".
 DAY_START_HOUR = 4

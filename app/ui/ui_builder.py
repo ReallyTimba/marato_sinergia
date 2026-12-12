@@ -206,7 +206,6 @@ class UIBuilder:
         self.evolution = EvolutionPage(self, lang)
         self.evolution_page = self.evolution.page
 
-
         self.settings_page = ft.Container(
             content=ft.Column(
                 [
@@ -271,10 +270,9 @@ class UIBuilder:
         # To add a tab: build the page in _build_pages() and add one line here
         # (label key, icon, selected icon, page). The order here = order in the bar.
         self.nav_pages = [
-            ('weather_nav', ft.Icons.WB_SUNNY_OUTLINED, ft.Icons.SUNNY, self.weather_page),
-            ('evolution_nav', ft.Icons.INSIGHTS_OUTLINED, ft.Icons.INSIGHTS, self.evolution_page), 
-            ('home_nav', ft.Icons.HOME_OUTLINED, ft.Icons.HOME, self.home_page),
+            ('home_nav', ft.Icons.HOME_OUTLINED, ft.Icons.HOME, self.home_page),       # first: App.show_home()
             ('log_nav', ft.Icons.EDIT_NOTE_OUTLINED, ft.Icons.EDIT_NOTE, self.log_page),
+            ('evolution_nav', ft.Icons.INSIGHTS_OUTLINED, ft.Icons.INSIGHTS, self.evolution_page),
             ('settings', ft.Icons.SETTINGS_OUTLINED, ft.Icons.SETTINGS_SHARP, self.settings_page),
         ]
 
