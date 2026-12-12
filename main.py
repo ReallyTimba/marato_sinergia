@@ -8,7 +8,11 @@ from app.db_manager import Database
 
 Database.initialize()   # must run before the UI imports (ui_builder reads the language from the DB)
 
-from app.config import APP_NAME, BG_COLOR, WEATHER_PAST_DAYS
+from app.config import (
+    ACCENT, APP_NAME, BG_COLOR, BORDER_COLOR, BUTTON_BG, DIVIDER_COLOR,
+    NAV_INDICATOR_COLOR, PAGE_GRADIENT_COLORS, PANEL_BG_COLOR, SURFACE_COLOR,
+    TEMP_PILL_BG, TEMP_PILL_TEXT, WEATHER_PAST_DAYS, WIDGET_RADIUS,
+)
 from app.translations import t
 from app.ui.ui_banners import ErrorBanner
 from app.ui.ui_builder import UIBuilder, lang
@@ -22,17 +26,18 @@ class App:
         self.page = page
         self.page.title = APP_NAME
         self.page.theme_mode = 'dark'
+        self.page.theme = ft.Theme(color_scheme_seed=BUTTON_BG)
+        self.page.dark_theme = ft.Theme(color_scheme_seed=BUTTON_BG)
         self.page.bgcolor = BG_COLOR
         self.page.padding = 0
         self.page.spacing = 0
         self.page.adaptive = True
 
-        self.page.foreground_decoration = ft.BoxDecoration(
-            image=ft.DecorationImage(
-                src='icons/wallpaper.png',
-                fit=ft.BoxFit.COVER,
-                opacity=0.15,
-                filter_quality=ft.FilterQuality.LOW
+        self.page.decoration = ft.BoxDecoration(
+            gradient=ft.LinearGradient(
+                begin=ft.Alignment(-0.5, -1.0),
+                end=ft.Alignment(0.5, 1.0),
+                colors=PAGE_GRADIENT_COLORS,
             ),
         )
 
@@ -42,7 +47,7 @@ class App:
         # Builds main UI elements
         self.ui = UIBuilder(self)
 
-        self.retry_button = ft.IconButton(ft.Icons.REFRESH, icon_size=35, icon_color='#f27121',
+        self.retry_button = ft.IconButton(ft.Icons.REFRESH, icon_size=35, icon_color=ACCENT,
                                           on_click=lambda e: self.get_weather())
         self.loading_screen = LoadingScreen(self, lang)
         self.noconnection = NoConnectionScreen(self, self.retry_button, lang)
@@ -121,24 +126,42 @@ class App:
         hours = [
             ft.Column(
                 [
-                    ft.Text(h['time'], size=18, weight=ft.FontWeight.W_500),
-                    ft.Icon(getattr(ft.Icons, weather.describe(h['code'])[0]), size=40),
-                    ft.Container(ft.Text(f"{round(h['temp'])}°", size=18, color='#2a0845', weight=ft.FontWeight.W_600),
-                                 bgcolor=ft.Colors.WHITE, border_radius=15, padding=ft.Padding(top=3, bottom=3, left=12, right=12)),
+                    ft.Text(h['time'], size=16, weight=ft.FontWeight.W_500, color=ft.Colors.WHITE_70),
+                    ft.Icon(getattr(ft.Icons, weather.describe(h['code'])[0]), size=36, color=ft.Colors.WHITE),
+                    ft.Container(
+                        ft.Text(f"{round(h['temp'])}°", size=17, color=TEMP_PILL_TEXT, weight=ft.FontWeight.W_700),
+                        bgcolor=TEMP_PILL_BG,
+                        border=ft.Border.all(1, BORDER_COLOR),
+                        border_radius=12,
+                        padding=ft.Padding(top=3, bottom=3, left=12, right=12),
+                    ),
                 ],
+                spacing=6,
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             )
             for h in day['hours']
         ]
 
         return ft.ExpansionPanel(
-            header=ft.Container(ft.ListTile(
-                title=ft.Text(title, size=16),
-                trailing=ft.Text(f"{round(day['t_min'])}° / {round(day['t_max'])}°", size=16, color=ft.Colors.WHITE),
-            ), gradient=self.ui.widget_color),
-            content=ft.Container(ft.Row(hours, scroll=ft.ScrollMode.ADAPTIVE, spacing=20),
-                                 gradient=self.ui.widget_color, padding=15),
-            bgcolor='#f27121',
+            header=ft.Container(
+                ft.ListTile(
+                    title=ft.Text(title, size=16, weight=ft.FontWeight.W_600, color=ft.Colors.WHITE),
+                    trailing=ft.Text(
+                        f"{round(day['t_min'])}° / {round(day['t_max'])}°",
+                        size=16, weight=ft.FontWeight.W_600, color=self.ui.icon_color,
+                    ),
+                ),
+                gradient=self.ui.widget_color,
+            ),
+            content=ft.Container(
+                ft.Row(hours, scroll=ft.ScrollMode.ADAPTIVE, spacing=20),
+                gradient=self.ui.widget_color,
+                border=ft.Border(top=ft.BorderSide(1, DIVIDER_COLOR)),
+                padding=15,
+            ),
+            bgcolor=PANEL_BG_COLOR,
+            splash_color=NAV_INDICATOR_COLOR,
+            highlight_color=NAV_INDICATOR_COLOR,
             can_tap_header=True,
         )
 
@@ -180,8 +203,9 @@ class App:
             Database.delete_personal_data()
             done_dialog = ft.AlertDialog(
                 content=ft.Text(t('delete_data_done', lang)),
-                actions=[ft.TextButton(content='OK', on_click=lambda ev2: self.page.pop_dialog())],
-                bgcolor=self.page.bgcolor,
+                actions=[ft.TextButton(content=ft.Text('OK', color=ACCENT), on_click=lambda ev2: self.page.pop_dialog())],
+                bgcolor=SURFACE_COLOR,
+                shape=ft.RoundedRectangleBorder(radius=WIDGET_RADIUS),
             )
             self.page.show_dialog(done_dialog)
 
@@ -189,13 +213,14 @@ class App:
             title=ft.Text(t('delete_data_confirm_title', lang)),
             content=ft.Text(t('delete_data_confirm_body', lang)),
             actions=[
-                ft.TextButton(content=t('cancel', lang), on_click=lambda ev: self.page.pop_dialog()),
+                ft.TextButton(content=ft.Text(t('cancel', lang), color=ACCENT), on_click=lambda ev: self.page.pop_dialog()),
                 ft.TextButton(
                     content=ft.Text(t('delete_confirm_btn', lang), color=ft.Colors.RED_300),
                     on_click=do_delete,
                 ),
             ],
-            bgcolor=self.page.bgcolor,
+            bgcolor=SURFACE_COLOR,
+            shape=ft.RoundedRectangleBorder(radius=WIDGET_RADIUS),
         )
         self.page.show_dialog(confirm_dialog)
 
