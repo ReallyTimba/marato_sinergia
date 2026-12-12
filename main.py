@@ -245,6 +245,8 @@ class App:
         i = self.page.navigation_bar.selected_index
         if self.ui.nav_pages[i][3] is self.ui.settings_page:
             self.ui.refresh_consents()
+        elif self.ui.nav_pages[i][3] is self.ui.log_page:
+            self.ui.daily_logger.refresh()
         self.page.clean()
         self.page.add(self.ui.nav_pages[i][3])
         self.page.update()

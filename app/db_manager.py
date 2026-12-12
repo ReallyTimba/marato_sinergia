@@ -43,7 +43,7 @@ class Database:
         # Scales are a first guess: adjust them to the synthetic dataset when we get it.
         'daily_log': {
             'date': 'TEXT PRIMARY KEY',
-            'fatigue': 'INTEGER',            # 0 (none) .. 10 (worst)
+            'fatigue': 'INTEGER',            # 1 (none) .. 10 (extreme)
             'sleep_hours': 'REAL',
             'sleep_quality': 'INTEGER',      # 1 (very bad) .. 5 (very good)
             'stress': 'INTEGER',             # 0 .. 10
