@@ -79,6 +79,41 @@ def personal_history(values, prior, sd_prior_days):
     return {'n': n, 'base': base, 'sd': sd}
 
 
+# Deviations from the person's own baseline (window days, today included, nothing from the future).
+# feature -> (daily row key, kind, floor): 'diff' = today - mean, 'pct' = (today - median) / median * 100,
+# 'ratio' = today / median (the median resists one exceptional day); `floor` is the smallest denominator
+# (a few days without the wristband must not turn 3000 steps into "30 times the usual"). The causal
+# version of the engineered columns of the study's master table.
+DEV_FEATURES = {
+    'steps_ratio': ('steps', 'ratio', 1000.0),       # "walk overload": today's steps / usual steps
+    'cadence_dev': ('walk_cadence_mean', 'diff', None),
+    'sleep_rmssd_dev_pct': ('sleep_rmssd_mean', 'pct', 1.0),
+    'sleep_hr_dev': ('sleep_hr_mean', 'diff', None),
+    'skin_temp_p95_dev': ('skin_temp_p95', 'diff', None),
+    'wake_stress_dev': ('wake_stress_mean', 'diff', None),
+    'eda_dev_pct': ('eda_mean', 'pct', 1.0),
+    'stress_dev': ('stress', 'diff', None),           # self-reported stress vs the person's usual stress
+    'activity_dev': ('activity', 'diff', None),       # daily log activity 0..3 vs the person's usual
+}
+
+
+def _median(xs):
+    xs = sorted(xs)
+    n = len(xs)
+    return (xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2) if n else None
+
+
+def _dev(values, kind, floor=None):
+    today = _num(values[-1])
+    if today is None:
+        return None
+    past = [v for v in (_num(v) for v in values) if v is not None]
+    if kind == 'diff':
+        return today - sum(past) / len(past)
+    med = max(_median(past), floor or 1e-9)
+    return today / med if kind == 'ratio' else (today - med) / med * 100
+
+
 def _running_dev(values):
     """Today's value minus the person's mean of that factor (today included).
     None if today is missing; 0 on the first day (no baseline yet)."""
@@ -93,7 +128,8 @@ def build_features(days, history, weather_today=None, weather_tomorrow=None):
     """Features of tomorrow's prediction from the person's daily rows up to today.
 
     days: daily_log rows, oldest first, today last ('date', 'fatigue' 1..10, optional 'sleep_hours',
-          'steps' and wristband values with the study's names). Other keys are ignored.
+          'steps', 'stress' 0..10, wristband values with the study's names and the profile: 'age',
+          'female', 'patient', 'progressive', 'edss'). Other keys are ignored.
     history: {'prior': {mu0, tau, sigma}, 'sd_prior_days', 'scale', 'window_days', 'max_days'}
           window_days: only the last N days are used (the usual level follows the current state);
           max_days: more reported days than this count as this many (the training data had ~14).
@@ -127,6 +163,10 @@ def build_features(days, history, weather_today=None, weather_tomorrow=None):
     f['steps_k'] = _num(steps[-1])
     f['steps_k_dev'] = _running_dev(steps)
     f['weekend_tomorrow'] = float((today + datetime.timedelta(days=1)).weekday() >= 5)
+    f['stress'] = _num(days[-1].get('stress'))
+    f['has_stress'] = float(f['stress'] is not None)     # a missing stress is not "no stress"
+    for name, (key, kind, floor) in DEV_FEATURES.items():
+        f[name] = _dev([d.get(key) for d in days], kind, floor)
 
     wt, wm = weather_today or {}, weather_tomorrow or {}
     f['tom_t_max'] = _num(wm.get('t_max'))
@@ -137,7 +177,7 @@ def build_features(days, history, weather_today=None, weather_tomorrow=None):
         f[name] = None if a is None or b is None else a - b
 
     for k, v in days[-1].items():      # wristband values pass through (only used if the model has them)
-        if k not in f and k not in ('date', 'fatigue', 'sleep_hours', 'steps'):
+        if k not in f and k not in ('date', 'fatigue', 'sleep_hours', 'steps', 'stress', 'activity'):
             v = _num(v) if not isinstance(v, (str, bytes)) else None
             if v is not None:
                 f[k] = v

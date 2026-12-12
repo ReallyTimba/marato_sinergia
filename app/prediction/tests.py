@@ -87,6 +87,20 @@ def main():
     check(f"and the heat alert fires: {[a['code'] for a in v['alerts']]}",
           any(a['code'] == 'heat_warning' for a in v['alerts']))
 
+    print('a stress-sensitive patient, 120 days (stress from the daily log, 0-10)')
+    reset()
+    stress = [rnd.randint(0, 10) for _ in range(121)]
+    for i in range(120):
+        # tomorrow's fatigue rises 1 point per 2 points of today's stress above 4 (what the model predicts from)
+        f = 4 + (stress[i - 1] - 4) / 2 + rnd.gauss(0, 0.6) if i else 4
+        Database.save_day('daily_log', day(i).isoformat(), fatigue=round(min(10, max(1, f))), stress=stress[i],
+                          activity=1, sleep_hours=7.5)
+        service.refresh(day(i))
+    Database.save_day('daily_log', day(119).isoformat(), fatigue=4, stress=10, activity=1, sleep_hours=7.5)
+    v = service.refresh(day(119))
+    keys = [r['key'] for r in v['reasons']]
+    check(f"very stressful day -> 'stress_up' among the reasons: {keys}", 'stress_up' in keys)
+
     print('storage and speed')
     before = {r['date']: r['updated_at'] for r in Database.get_rows('predictions')}
     time.sleep(1.1)
@@ -216,6 +230,13 @@ def main():
                     card.show(view)
                 card.show_unavailable()
         check('card renders every state in ca / es / en, metric and imperial', True)
+        from app.ui.prediction_card import REASON_ICONS
+        model = service.get_model()
+        reason_keys = [f'{n}_{d}' for n in model.spec['personal']['dynamic'] for d in ('up', 'down')]
+        reason_keys += [f"{g}_{d}" for g in model.groups if g != 'usual_level' for d in ('up', 'down')]
+        lacking = [k for k in reason_keys if k not in REASON_ICONS or
+                   any(f'pred_reason_{k}' not in TRANSLATIONS[lang] for lang in ('ca', 'es', 'en'))]
+        check(f'every reason the model can give has an icon and ca/es/en texts {lacking or ""}', not lacking)
         missing = [k for k in TRANSLATIONS['en'] if k.startswith('pred_') and
                    any(k not in TRANSLATIONS[lang] for lang in ('ca', 'es'))]
         check('every pred_ text is translated', not missing)

@@ -26,7 +26,9 @@ REASON_ICONS = {
     'fatigue_today_up': ft.Icons.TRENDING_UP, 'fatigue_today_down': ft.Icons.TRENDING_DOWN,
     'heat_up': ft.Icons.THERMOSTAT, 'heat_down': ft.Icons.THERMOSTAT,
     'sleep_up': ft.Icons.BEDTIME, 'sleep_down': ft.Icons.BEDTIME,
-    'activity_up': ft.Icons.DIRECTIONS_WALK, 'activity_down': ft.Icons.DIRECTIONS_WALK,
+    'activity_up': ft.Icons.DIRECTIONS_RUN, 'activity_down': ft.Icons.DIRECTIONS_RUN,
+    'steps_up': ft.Icons.DIRECTIONS_WALK, 'steps_down': ft.Icons.DIRECTIONS_WALK,
+    'stress_up': ft.Icons.PSYCHOLOGY, 'stress_down': ft.Icons.PSYCHOLOGY,
     'weekend_up': ft.Icons.WEEKEND, 'weekend_down': ft.Icons.WEEKEND,
 }
 MAX_REASONS = 2
