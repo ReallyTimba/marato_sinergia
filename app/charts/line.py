@@ -1,6 +1,8 @@
 """Gràfic de línies (amb dates, categories o números a l'eix X)."""
 from __future__ import annotations
 
+from typing import Mapping
+
 from datetime import date, datetime
 from typing import Any, Callable, Sequence
 
@@ -8,10 +10,10 @@ import flet as ft
 import flet_charts as fch
 
 from . import formatters as fmt
-from ._common import (LegendItem, axis_border, every_nth, framed, grid,
-                      nice_ticks, positioned_axis, value_axis)
+from ._common import (LegendItem, axis_border, customized, every_nth, finish, framed, grid,
+                      nice_ticks, positioned_axis, tip, tooltip_kwargs, value_axis)
 from .models import Series, Threshold, to_series
-from .theme import ChartTheme, get_default_theme
+from .theme import ChartTheme, resolve
 
 
 def _x_mode(series: list[Series], categories: Sequence[Any] | None) -> str:
@@ -58,8 +60,10 @@ def line_chart(
     width: int | None = None,
     show_legend: bool | None = None,
     toggle_legend: bool = True,
-    card: bool = False,
+    card: bool | None = None,
     theme: ChartTheme | None = None,
+    style: Mapping[str, Any] | None = None,
+    customize: Callable[[Any], Any] | None = None,
     empty_text: str | None = None,
 ) -> ft.Control:
     """Gràfic de línies amb una o més sèries.
@@ -74,7 +78,7 @@ def line_chart(
 
     Els valors ``None`` deixen un forat a la línia. Tocar la llegenda amaga/mostra sèries.
     """
-    theme = theme or get_default_theme()
+    theme = resolve(theme, style)
     value_format = value_format or fmt.number()
     all_series = to_series(series)
     thresholds = list(thresholds or [])
@@ -141,13 +145,18 @@ def line_chart(
             s, color = all_series[i], colors[i]
             segment: list[fch.LineChartDataPoint] = []
 
+            s_curved = curved if s.curved is None else s.curved
+            s_fill = fill if s.fill is None else s.fill
+            s_pts = show_pts if s.show_points is None else s.show_points
+            s_dash = [6, 4] if s.dash is True else (list(s.dash) if s.dash else None)
+
             def flush() -> None:
                 if segment:
                     lines.append(fch.LineChartData(
-                        points=list(segment), color=color, stroke_width=theme.line_width, curved=curved,
-                        rounded_stroke_cap=True,
-                        point=fch.ChartCirclePoint(color=color, radius=3, stroke_width=0) if show_pts else False,
-                        below_line_bgcolor=ft.Colors.with_opacity(0.15, color) if fill else None))
+                        points=list(segment), color=color, stroke_width=s.line_width or theme.line_width,
+                        curved=s_curved, rounded_stroke_cap=True, dash_pattern=s_dash,
+                        point=fch.ChartCirclePoint(color=color, radius=theme.point_radius, stroke_width=0) if s_pts else False,
+                        below_line_bgcolor=ft.Colors.with_opacity(theme.area_opacity, color) if s_fill else None))
                     segment.clear()
 
             for j, v in enumerate(s.values):
@@ -156,7 +165,7 @@ def line_chart(
                     continue
                 head = f"{s.name}\n" if s.name else ""
                 segment.append(fch.LineChartDataPoint(
-                    xs[i][j], v, tooltip=f"{head}{x_text(xs[i][j])}: {value_format(v)}"))
+                    xs[i][j], v, tooltip=tip(fch.LineChartDataPointTooltip, f"{head}{x_text(xs[i][j])}: {value_format(v)}", theme)))
             flush()
         for t, c in zip(thresholds, t_colors):
             lines.append(fch.LineChartData(
@@ -172,13 +181,10 @@ def line_chart(
             horizontal_grid_lines=grid(y_ticks, theme),
             border=axis_border(theme),
             interactive=True,
-            height=height or theme.height,
+            tooltip=fch.LineChartTooltip(**tooltip_kwargs(theme)),
         )
-        if width:
-            chart.width = width
-        else:
-            chart.expand = True
-        return chart
+        finish(chart, theme, height, width)
+        return customized(chart, customize)
 
     return framed(render, items=items, has_data=has_data, theme=theme, title=title, subtitle=subtitle,
                   show_legend=show_legend, toggle_legend=toggle_legend, card=card, empty_text=empty_text)

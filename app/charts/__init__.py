@@ -14,15 +14,20 @@ Les dades entren com a ``Series`` / ``Slice`` (o llistes, diccionaris i
 DataFrames) i el look ve del ``ChartTheme`` (canviable amb ``set_default_theme``).
 """
 from . import formatters
+from .area import area_chart
 from .bar import bar_chart
+from .calendar_heatmap import calendar_heatmap
 from .line import line_chart
-from .models import Series, Slice, Threshold, series_from_dataframe
+from .models import Event, Series, Slice, Threshold, series_from_dataframe
 from .pie import pie_chart
-from .theme import ChartTheme, get_default_theme, set_default_theme
+from .scatter import scatter_chart
+from .timeline import event_timeline
+from .theme import ChartTheme, Style, get_default_theme, set_default_theme
 
 __all__ = [
-    "bar_chart", "line_chart", "pie_chart",
-    "Series", "Slice", "Threshold", "series_from_dataframe",
-    "ChartTheme", "get_default_theme", "set_default_theme",
+    "bar_chart", "line_chart", "area_chart", "pie_chart", "scatter_chart",
+    "calendar_heatmap", "event_timeline",
+    "Series", "Slice", "Threshold", "Event", "series_from_dataframe",
+    "ChartTheme", "Style", "get_default_theme", "set_default_theme",
     "formatters",
 ]

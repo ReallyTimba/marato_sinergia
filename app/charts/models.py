@@ -21,6 +21,12 @@ class Series:
     values: Sequence[float | None]
     x: Sequence[Any] | None = None
     color: str | None = None
+    # Opcions per sèrie (només gràfics de línies/àrees); None = segueix el gràfic/tema
+    line_width: float | None = None
+    dash: bool | Sequence[int] | None = None     # True = [6, 4]
+    curved: bool | None = None
+    fill: bool | None = None
+    show_points: bool | None = None
 
 
 @dataclass
@@ -36,6 +42,15 @@ class Threshold:
     """Línia horitzontal de referència (llindar) en un gràfic de línies."""
     value: float
     label: str | None = None
+    color: str | None = None
+
+
+@dataclass
+class Event:
+    """Esdeveniment d'una línia de temps: puntual (sense ``end``) o amb durada."""
+    label: str
+    start: Any            # date o datetime
+    end: Any = None
     color: str | None = None
 
 

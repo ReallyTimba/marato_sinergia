@@ -1,15 +1,17 @@
 """Gràfic circular i d'anell (donut)."""
 from __future__ import annotations
 
+from typing import Mapping
+
 from typing import Any, Callable
 
 import flet as ft
 import flet_charts as fch
 
 from . import formatters as fmt
-from ._common import LegendItem, framed, on_color
+from ._common import LegendItem, customized, framed, on_color, txt
 from .models import Slice, to_slices
-from .theme import ChartTheme, get_default_theme
+from .theme import ChartTheme, resolve
 
 
 def pie_chart(
@@ -24,8 +26,10 @@ def pie_chart(
     size: int | None = None,
     show_legend: bool = True,
     toggle_legend: bool = True,
-    card: bool = False,
+    card: bool | None = None,
     theme: ChartTheme | None = None,
+    style: Mapping[str, Any] | None = None,
+    customize: Callable[[Any], Any] | None = None,
     empty_text: str | None = None,
     on_select: Callable[[str, float], None] | None = None,
 ) -> ft.Control:
@@ -38,7 +42,7 @@ def pie_chart(
 
     La llegenda mostra etiqueta, valor i percentatge; tocar-la amaga/mostra la porció.
     """
-    theme = theme or get_default_theme()
+    theme = resolve(theme, style)
     value_format = value_format or fmt.number()
     slices: list[Slice] = [s for s in to_slices(data) if s.value is not None and s.value > 0]
     colors = [s.color or theme.color(i) for i, s in enumerate(slices)]
@@ -55,25 +59,28 @@ def pie_chart(
         vis = [(i, s) for i, s in enumerate(slices) if s.label not in hidden]
         total = sum(s.value for _, s in vis)
         half = d / 2
-        hole = half * 0.55 if donut else 0
+        hole = half * theme.donut_ratio if donut else 0
         sections = [
             fch.PieChartSection(
                 value=s.value, color=colors[i], radius=half - hole,
                 title=pct(100 * s.value / total) if show_percent and s.value / total >= 0.06 else "",
-                title_style=ft.TextStyle(size=12, weight=ft.FontWeight.W_600, color=on_color(colors[i])),
+                title_style=ft.TextStyle(size=theme.pie_label_size, weight=ft.FontWeight.W_600,
+                                         color=on_color(colors[i]), font_family=theme.font_family),
+                border_side=ft.BorderSide(theme.pie_border_width, theme.pie_border_color or ft.Colors.TRANSPARENT),
             )
             for i, s in vis
         ]
-        pie = fch.PieChart(sections=sections, center_space_radius=hole, sections_space=1,
-                           width=d, height=d)
+        pie = fch.PieChart(sections=sections, center_space_radius=hole, sections_space=theme.pie_gap,
+                           start_degree_offset=theme.pie_start_angle, width=d, height=d)
         if on_select:
             def on_event(e: fch.PieChartEvent) -> None:
                 k = e.section_index
                 if e.type == fch.ChartEventType.TAP_UP and k is not None and 0 <= k < len(vis):
                     on_select(vis[k][1].label, vis[k][1].value)
             pie.on_event = on_event
+        pie = customized(pie, customize)
         if donut and center is not None:
-            content = (ft.Text(center, size=20, weight=ft.FontWeight.W_700, color=theme.text_color,
+            content = (txt(theme, center, size=theme.pie_center_size, weight=ft.FontWeight.W_700, color=theme.text_color,
                                text_align=ft.TextAlign.CENTER) if isinstance(center, str) else center)
             return ft.Stack(
                 [pie, ft.Container(content=content, alignment=ft.Alignment.CENTER,

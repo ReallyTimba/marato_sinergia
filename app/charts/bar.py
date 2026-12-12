@@ -1,16 +1,18 @@
 """Gràfic de barres (agrupades o apilades)."""
 from __future__ import annotations
 
+from typing import Mapping
+
 from typing import Any, Callable, Sequence
 
 import flet as ft
 import flet_charts as fch
 
 from . import formatters as fmt
-from ._common import (LegendItem, axis_border, every_nth, framed, grid,
-                      nice_ticks, positioned_axis, value_axis)
+from ._common import (LegendItem, axis_border, customized, every_nth, finish, framed, grid,
+                      nice_ticks, positioned_axis, tip, tooltip_kwargs, value_axis)
 from .models import Series, to_series
-from .theme import ChartTheme, get_default_theme
+from .theme import ChartTheme, resolve
 
 
 def bar_chart(
@@ -30,8 +32,10 @@ def bar_chart(
     width: int | None = None,
     show_legend: bool | None = None,
     toggle_legend: bool = True,
-    card: bool = False,
+    card: bool | None = None,
     theme: ChartTheme | None = None,
+    style: Mapping[str, Any] | None = None,
+    customize: Callable[[Any], Any] | None = None,
     empty_text: str | None = None,
     on_select: Callable[[str, str | None, float | None], None] | None = None,
 ) -> ft.Control:
@@ -45,7 +49,7 @@ def bar_chart(
 
     Tocar un element de la llegenda amaga o mostra aquella sèrie.
     """
-    theme = theme or get_default_theme()
+    theme = resolve(theme, style)
     value_format = value_format or fmt.number()
     cats = [str(c) for c in categories]
     all_series: list[Series] = to_series(series)
@@ -83,8 +87,10 @@ def bar_chart(
 
         # --- barres ---------------------------------------------------------
         per_group = 22 if n <= 7 else 14 if n <= 14 else 8 if n <= 31 else 4
-        w = bar_width or (per_group if stacked else max(4, per_group // max(len(vis), 1)))
-        radius = ft.BorderRadius.all(theme.bar_radius)
+        w = bar_width or theme.bar_width or (per_group if stacked else max(4, per_group // max(len(vis), 1)))
+        r = theme.bar_radius
+        radius = (ft.BorderRadius.all(r) if theme.bar_round_bottom
+                  else ft.BorderRadius.only(top_left=r, top_right=r))
         groups = []
         for ci in range(n):
             if stacked:
@@ -102,7 +108,7 @@ def bar_chart(
                 if len(vis) > 1:
                     lines.append(f"Total: {value_format(pos + neg)}")
                 rods = [fch.BarChartRod(from_y=neg, to_y=pos, width=w, stack_items=stack,
-                                        border_radius=radius, tooltip="\n".join(lines))]
+                                        border_radius=radius, tooltip=tip(fch.BarChartRodTooltip, "\n".join(lines), theme))]
             else:
                 rods = []
                 for si, s in vis:
@@ -110,9 +116,14 @@ def bar_chart(
                     head = f"{s.name}\n" if s.name else ""
                     rods.append(fch.BarChartRod(
                         from_y=0, to_y=v or 0, width=w, color=colors[si], border_radius=radius,
-                        tooltip=f"{head}{cats[ci]}: {value_format(v)}" if v is not None else None,
+                        tooltip=tip(fch.BarChartRodTooltip, f"{head}{cats[ci]}: {value_format(v)}", theme) if v is not None else None,
                         show_tooltip=v is not None))
             groups.append(fch.BarChartGroup(x=ci, rods=rods, spacing=2))
+
+        if theme.bar_track_color:   # "carril" darrere de cada barra
+            for g in groups:
+                for rod in g.rods:
+                    rod.bgcolor, rod.bg_from_y, rod.bg_to_y = theme.bar_track_color, ticks[0], ticks[-1]
 
         # --- gràfic ---------------------------------------------------------
         step = every_nth(n)
@@ -126,12 +137,9 @@ def bar_chart(
             horizontal_grid_lines=grid(ticks, theme),
             border=axis_border(theme),
             interactive=True,
-            height=height or theme.height,
+            tooltip=fch.BarChartTooltip(**tooltip_kwargs(theme)),
         )
-        if width:
-            chart.width = width
-        else:
-            chart.expand = True
+        finish(chart, theme, height, width)
 
         if on_select:
             def on_event(e: fch.BarChartEvent) -> None:
@@ -146,7 +154,7 @@ def bar_chart(
                     s = vis[k][1] if k is not None and 0 <= k < len(vis) else None
                 on_select(cats[ci], s.name if s else None, s.values[ci] if s else None)
             chart.on_event = on_event
-        return chart
+        return customized(chart, customize)
 
     return framed(render, items=items, has_data=has_data, theme=theme, title=title, subtitle=subtitle,
                   show_legend=show_legend, toggle_legend=toggle_legend, card=card, empty_text=empty_text)
