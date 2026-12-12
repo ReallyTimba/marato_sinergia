@@ -82,9 +82,13 @@ def main():
     check('long term: the four seasons, each with two years behind it',
           [x['season'] for x in by_season] == list(evolution.SEASONS) and min(x['years'] for x in by_season) >= 2)
     check('long term: summer is the hardest season (heat)', max(by_season, key=lambda x: x['mean'])['season'] == 'summer')
+    heat = evolution.heat_pattern(history)
     check('long term: 3-month trend, 12 months, heat comparison',
           evolution.long_trend(history, today) is not None and len(evolution.monthly(history, today)) == 12
-          and evolution.heat_pattern(history)['enough'])
+          and heat['enough'])
+    # the heat card says "practically the same" under half a point: the example must show the heat story
+    check(f"heat card: more fatigue on hotter days ({heat['high'] - heat['low']:+.2f} points)",
+          heat['high'] - heat['low'] >= 0.5)
     from app.costs import db_helper
     snap = db_helper.get_costs_snapshot()
     check('costs snapshot computes', snap['expenses_summary'] is not None and snap['aids'])

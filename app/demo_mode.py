@@ -36,7 +36,7 @@ COPIED_SETTINGS = ('lang', 'lang_selected', 'city_set', 'country_set', 'lat', 'l
 MONTH_T_MAX = (14, 15, 17, 19, 22, 26, 29, 29, 26, 22, 17, 14)
 SUMMER = (6, 7, 8, 9)
 # fatigue added by calendar month (points): heat makes MS fatigue worse (Uhthoff phenomenon), so summer peaks
-SEASON_SHIFT = (0.1, 0.1, 0.0, 0.0, 0.2, 0.6, 1.0, 1.0, 0.5, 0.0, 0.0, 0.1)
+SEASON_SHIFT = (0.1, 0.1, 0.0, 0.0, 0.2, 0.8, 1.3, 1.3, 0.7, 0.1, 0.0, 0.1)
 REPLAY_DAYS = 365          # predictions rebuilt for the last year (the prediction service's own memory)
 
 _real = None          # (db_file, cipher) of the real database while the demo is shown
