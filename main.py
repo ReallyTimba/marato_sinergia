@@ -12,7 +12,7 @@ from app.config import APP_NAME, BG_COLOR, WEATHER_PAST_DAYS
 from app.translations import t
 from app.ui.ui_banners import ErrorBanner
 from app.ui.ui_builder import UIBuilder, lang
-from app.ui.ui_screens import LoadingScreen, NoConnectionScreen
+from app.ui.ui_screens import ConsentScreen, LoadingScreen, NoConnectionScreen
 from app import weather
 
 
@@ -46,6 +46,7 @@ class App:
                                           on_click=lambda e: self.get_weather())
         self.loading_screen = LoadingScreen(self, lang)
         self.noconnection = NoConnectionScreen(self, self.retry_button, lang)
+        self.consent_screen = ConsentScreen(self, on_complete=self._on_consent_complete, lang=lang)
         self.error_banner = ErrorBanner(self, lang)
 
         self.load_data()
@@ -169,20 +170,60 @@ class App:
         self.get_weather(show_page=False)   # re-download with the new units, stay on Settings
         self.page.update()
 
+    def change_consent(self, purpose, granted):
+        Database.set_consent(purpose, granted)
+        self.page.update()
+
+    def confirm_delete_personal_data(self, e=None):
+        def do_delete(ev):
+            self.page.pop_dialog()
+            Database.delete_personal_data()
+            done_dialog = ft.AlertDialog(
+                content=ft.Text(t('delete_data_done', lang)),
+                actions=[ft.TextButton(content='OK', on_click=lambda ev2: self.page.pop_dialog())],
+                bgcolor=self.page.bgcolor,
+            )
+            self.page.show_dialog(done_dialog)
+
+        confirm_dialog = ft.AlertDialog(
+            title=ft.Text(t('delete_data_confirm_title', lang)),
+            content=ft.Text(t('delete_data_confirm_body', lang)),
+            actions=[
+                ft.TextButton(content=t('cancel', lang), on_click=lambda ev: self.page.pop_dialog()),
+                ft.TextButton(
+                    content=ft.Text(t('delete_confirm_btn', lang), color=ft.Colors.RED_300),
+                    on_click=do_delete,
+                ),
+            ],
+            bgcolor=self.page.bgcolor,
+        )
+        self.page.show_dialog(confirm_dialog)
+
     # ------------------------------------------------------------------ navigation
+
+    def _on_consent_complete(self):
+        self.ui.refresh_consents()
+        self.load_data()
 
     def navigate(self, e):
         i = self.page.navigation_bar.selected_index
+        if self.ui.nav_pages[i][3] is self.ui.settings_page:
+            self.ui.refresh_consents()
         self.page.clean()
         self.page.add(self.ui.nav_pages[i][3])
         self.page.update()
 
     def load_data(self):
+        if Database.consent_needed():
+            self.consent_screen.show_screen()
+            return
+
         self.ui.units_text.value = f"{t('units', lang)}: {t(f'{self.measure}_units', lang)}"
 
         if Database.get_coords():
             self.get_weather()
         else:
+            self.page.clean()
             self.page.add(self.ui.welcome_page)
             self.page.update()
 
