@@ -7,7 +7,7 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA_FILE = os.path.join(ROOT, 'data', 'dades_nn_sense_escalar.csv')   # unscaled: we scale with the train split only
-ARTIFACTS_DIR = os.path.join(ROOT, 'ml', 'artifacts')                  # exported model (git-ignored)
+ARTIFACTS_DIR = os.path.join(ROOT, 'ml', 'artifacts')                  # exported models (tracked in git)
 REPORTS_DIR = os.path.join(ROOT, 'ml', 'reports')                      # metrics and plots
 
 ID_COL = 'ID'

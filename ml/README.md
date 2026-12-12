@@ -31,6 +31,8 @@ ml/.venv/bin/python -m ml.demo
 
 Everything runs on the CPU in about a minute. A GPU does not help with daily summaries of ~1000 rows.
 
+The exported models (`ml/artifacts/*.json`) are in git, so the app works without the data. After retraining, commit the new JSON: it records its training date and cross-validated metrics.
+
 ---
 
 # Next-day fatigue model (`ml/daily/`)
