@@ -3,8 +3,9 @@ import asyncio
 import flet as ft
 import requests
 
-from app.config import ACCENT
+from app.config import ACCENT, ICON_COLOR, INPUT_FILL_COLOR
 from app.translations import t
+from app.ui.ui_theme import make_input_border
 from app.weather import search_city
 
 
@@ -22,10 +23,14 @@ class CitySearch:
         self.lang = lang
 
         self.field = ft.TextField(
-            label=t('search_city', lang), hint_text=t('search_example', lang), color=ACCENT, width=300,
-            border_color=ft.Colors.WHITE, label_style=ft.TextStyle(color=ft.Colors.WHITE),
+            label=t('search_city', lang), hint_text=t('search_example', lang),
+            color=ft.Colors.WHITE, cursor_color=ACCENT, width=300,
+            border=make_input_border(radius=14),
+            filled=True, fill_color=INPUT_FILL_COLOR,
+            label_style=ft.TextStyle(color=ft.Colors.WHITE_70),
+            hint_style=ft.TextStyle(color=ft.Colors.WHITE_54),
             on_submit=self.search,
-            suffix=ft.IconButton(ft.Icons.SEARCH, icon_color=ft.Colors.WHITE, on_click=self.search),
+            suffix=ft.IconButton(ft.Icons.SEARCH, icon_color=ICON_COLOR, on_click=self.search),
         )
         self.results = ft.Column(spacing=0, width=300)
         self.control = ft.Column([self.field, self.results], horizontal_alignment=ft.CrossAxisAlignment.CENTER)
@@ -57,8 +62,8 @@ class CitySearch:
                 self.results.controls = [
                     ft.ListTile(
                         leading=ft.Icon(ft.Icons.LOCATION_ON, color=ACCENT),
-                        title=ft.Text(c['name']),
-                        subtitle=ft.Text(', '.join(x for x in (c['region'], c['country']) if x)),
+                        title=ft.Text(c['name'], color=ft.Colors.WHITE),
+                        subtitle=ft.Text(', '.join(x for x in (c['region'], c['country']) if x), color=ft.Colors.WHITE_70),
                         on_click=lambda e, c=c: self.select(c),
                     )
                     for c in cities

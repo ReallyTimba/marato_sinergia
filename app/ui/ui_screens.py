@@ -1,8 +1,12 @@
 import flet as ft
 
-from app.config import ACCENT, CONSENT_PURPOSES, GRADIENT_COLORS, ICON_COLOR
+from app.config import (
+    ACCENT, BORDER_COLOR, BUTTON_BG, CONSENT_PURPOSES, DIVIDER_COLOR,
+    ICON_COLOR, SURFACE_COLOR, SWITCH_ACTIVE, SWITCH_INACTIVE,
+)
 from app.db_manager import Database
 from app.translations import t
+from app.ui.ui_theme import make_card, make_card_gradient
 
 
 class LoadingScreen:
@@ -11,8 +15,8 @@ class LoadingScreen:
         self.loading_page = ft.Container(
             content=ft.Column(
                 [
-                    ft.Text(t('loading', lang)),
-                    ft.ProgressRing(color=ICON_COLOR)
+                    ft.Text(t('loading', lang), color=ft.Colors.WHITE_70),
+                    ft.ProgressRing(color=ACCENT)
                 ],
                 alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             ),
@@ -71,11 +75,7 @@ class ConsentScreen:
         self.on_complete = on_complete
         self.lang = lang
 
-        card_gradient = ft.LinearGradient(
-            begin=ft.Alignment.TOP_LEFT,
-            end=ft.Alignment.BOTTOM_RIGHT,
-            colors=GRADIENT_COLORS,
-        )
+        card_gradient = make_card_gradient()
 
         benefit_rows = [
             ft.Row(
@@ -98,29 +98,29 @@ class ConsentScreen:
             for purpose in CONSENT_PURPOSES
         ]
 
-        benefits_card = ft.Container(
-            content=ft.Column(
+        benefits_card = make_card(
+            ft.Column(
                 [
                     ft.Text(t('consent_benefits_title', lang), size=16, weight=ft.FontWeight.BOLD,
                             color=ft.Colors.WHITE),
-                    ft.Divider(height=10, color=ft.Colors.WHITE_24),
+                    ft.Divider(height=10, color=DIVIDER_COLOR),
                     *benefit_rows,
                 ],
                 spacing=12,
             ),
             gradient=card_gradient,
-            border_radius=15,
             padding=16,
         )
 
         self.consent_switch = ft.CupertinoSwitch(
             value=False,
-            active_track_color=ft.Colors.GREEN_600,
+            active_track_color=SWITCH_ACTIVE,
+            inactive_track_color=SWITCH_INACTIVE,
             on_change=self._on_toggle,
         )
 
-        consent_card = ft.Container(
-            content=ft.Column(
+        consent_card = make_card(
+            ft.Column(
                 [
                     ft.Row(
                         [
@@ -136,7 +136,6 @@ class ConsentScreen:
                 spacing=6,
             ),
             gradient=card_gradient,
-            border_radius=15,
             padding=16,
         )
 
@@ -151,16 +150,29 @@ class ConsentScreen:
             content=ft.Text(t('consent_continue', lang), size=16, weight=ft.FontWeight.W_600, color=ft.Colors.WHITE),
             width=280,
             height=48,
-            bgcolor=ACCENT,
+            bgcolor=BUTTON_BG,
             disabled=True,
-            style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=15)),
+            style=ft.ButtonStyle(
+                shape=ft.RoundedRectangleBorder(radius=15),
+                side=ft.BorderSide(1, BORDER_COLOR),
+            ),
             on_click=self._save_and_continue,
+        )
+
+        consent_badge = ft.Container(
+            ft.Icon(ft.Icons.PRIVACY_TIP_OUTLINED, size=44, color=ACCENT),
+            width=84,
+            height=84,
+            border_radius=42,
+            bgcolor=SURFACE_COLOR,
+            border=ft.Border.all(1.5, BORDER_COLOR),
+            alignment=ft.Alignment.CENTER,
         )
 
         self.consent_page = ft.Container(
             content=ft.Column(
                 [
-                    ft.Icon(ft.Icons.PRIVACY_TIP_OUTLINED, size=56, color=ACCENT),
+                    consent_badge,
                     ft.Text(t('consent_title', lang), size=26, weight=ft.FontWeight.BOLD,
                             color=ft.Colors.WHITE, text_align=ft.TextAlign.CENTER),
                     ft.Text(t('consent_intro', lang), size=14, color=ft.Colors.WHITE_70,

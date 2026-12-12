@@ -1,10 +1,16 @@
 import flet as ft
 
-from app.config import ACCENT, APP_VERSION, CONSENT_PURPOSES, GRADIENT_COLORS, ICON_COLOR
+from app.config import (
+    ACCENT, APP_VERSION, BORDER_COLOR, BUTTON_BG,
+    CONSENT_PURPOSES, CONTAINER_RADIUS, DIVIDER_COLOR,
+    ICON_COLOR, NAV_INDICATOR_COLOR, SUN_ICON_COLOR, SURFACE_COLOR,
+    SWITCH_ACTIVE, SWITCH_INACTIVE, WIDGET_RADIUS,
+)
 from app.db_manager import Database
 from app.translations import t
 from app.ui.city_search import CitySearch
 from app.ui.ui_dropdowns import LanguageSelector
+from app.ui.ui_theme import make_card, make_card_border, make_card_gradient, make_card_shadow
 
 lang = Database.get_lang()
 
@@ -24,20 +30,27 @@ class UIBuilder:
     # ---------------------------------------------------------------- helpers
 
     def widget(self, content, **kwargs):
-        """Gradient card used for every widget (same look as UVify)."""
-        kwargs.setdefault('border_radius', 15)
+        """Gradient card used for every widget."""
         kwargs.setdefault('expand', True)
-        kwargs.setdefault('alignment', ft.Alignment.CENTER)
-        return ft.Container(content, gradient=self.widget_color, **kwargs)
+        return make_card(content, gradient=self.widget_color, **kwargs)
 
-    def small_widget(self, icon, title, value, icon_color=ft.Colors.WHITE):
-        """Tile: icon, title and value under each other, all centred (Humidity, Wind...).
+    def small_widget(self, icon, title, value, icon_color=ICON_COLOR):
+        """Tile: icon badge, title and value under each other, all centred (Humidity, Wind...).
         `value` is any control: usually a ft.Text you update later."""
+        icon_badge = ft.Container(
+            ft.Icon(icon=icon, size=24, color=icon_color),
+            width=40,
+            height=40,
+            border_radius=20,
+            bgcolor='#1FFFFFFF',
+            border=ft.Border.all(1, '#33FFFFFF'),
+            alignment=ft.Alignment.CENTER,
+        )
         return self.widget(
             ft.Column(
                 [
-                    ft.Icon(icon=icon, size=30, color=icon_color),
-                    ft.Text(title, size=15, text_align=ft.TextAlign.CENTER),
+                    icon_badge,
+                    ft.Text(title, size=14, color=ft.Colors.WHITE_70, text_align=ft.TextAlign.CENTER),
                     value,
                 ],
                 spacing=4,
@@ -52,20 +65,16 @@ class UIBuilder:
 
     def _build_widgets(self):
 
-        self.widget_color = ft.LinearGradient(
-            begin=ft.Alignment.TOP_LEFT,
-            end=ft.Alignment.BOTTOM_RIGHT,
-            colors=GRADIENT_COLORS,
-        )
+        self.widget_color = make_card_gradient()
         self.icon_color = ICON_COLOR
 
         self.city_search = CitySearch(self.app, on_select=self.app.set_city, lang=lang)
 
         # General
 
-        self.weather_descr = ft.Text('', size=14, text_align=ft.TextAlign.CENTER, max_lines=2)
-        self.weather_icon = ft.Icon(ft.Icons.WB_SUNNY, size=30, color=ft.Colors.WHITE)
-        self.act_temp = ft.Text('', size=20, weight=ft.FontWeight.W_700)
+        self.weather_descr = ft.Text('', size=13, color=ft.Colors.WHITE_70, text_align=ft.TextAlign.CENTER, max_lines=2)
+        self.weather_icon = ft.Icon(ft.Icons.WB_SUNNY, size=28, color=ICON_COLOR)
+        self.act_temp = ft.Text('', size=21, weight=ft.FontWeight.W_700, color=ft.Colors.WHITE)
 
         self.general_data = self.widget(
             ft.Column(
@@ -74,7 +83,7 @@ class UIBuilder:
                            vertical_alignment=ft.CrossAxisAlignment.CENTER),
                     self.weather_descr,
                 ],
-                spacing=2,
+                spacing=3,
                 alignment=ft.MainAxisAlignment.CENTER,
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             ),
@@ -82,20 +91,20 @@ class UIBuilder:
             padding=8,
         )
 
-        self.localtime = ft.Text('', size=20, weight=ft.FontWeight.W_700, text_align=ft.TextAlign.CENTER)
+        self.localtime = ft.Text('', size=21, weight=ft.FontWeight.W_700, color=ft.Colors.WHITE, text_align=ft.TextAlign.CENTER)
         self.time_widget = self.widget(
             ft.Column(
-                [ft.Text(t('current_time', lang), size=15, text_align=ft.TextAlign.CENTER), self.localtime],
-                spacing=0, alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER
+                [ft.Text(t('current_time', lang), size=14, color=ft.Colors.WHITE_70, text_align=ft.TextAlign.CENTER), self.localtime],
+                spacing=2, alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER
             ),
             height=90,
         )
 
         # Humidity, pressure, wind
 
-        self.humidity = ft.Text('', size=20, weight=ft.FontWeight.BOLD)
-        self.pressure = ft.Text('', size=20, weight=ft.FontWeight.BOLD)
-        self.wind_vel = ft.Text('', size=20, weight=ft.FontWeight.BOLD)
+        self.humidity = ft.Text('', size=19, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)
+        self.pressure = ft.Text('', size=19, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)
+        self.wind_vel = ft.Text('', size=19, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)
 
         self.humidity_info = self.small_widget(ft.Icons.WATER_DROP, t('humidity', lang), self.humidity)
         self.pressure_info = self.small_widget(ft.Icons.COMPRESS, t('pressure', lang), self.pressure)
@@ -103,40 +112,41 @@ class UIBuilder:
 
         # Sun
 
-        self.sunrise_time = ft.Text('', size=20, weight=ft.FontWeight.BOLD)
-        self.sunset_time = ft.Text('', size=20, weight=ft.FontWeight.BOLD)
+        self.sunrise_time = ft.Text('', size=18, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)
+        self.sunset_time = ft.Text('', size=18, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)
 
         self.sun_info = self.small_widget(
             ft.Icons.WB_TWIGHLIGHT, t('sun', lang),
             ft.Row(
                 [
-                    ft.Row([ft.Icon(ft.Icons.ARROW_UPWARD, size=18), self.sunrise_time], spacing=2, tight=True,
+                    ft.Row([ft.Icon(ft.Icons.ARROW_UPWARD, size=16, color=SUN_ICON_COLOR), self.sunrise_time], spacing=2, tight=True,
                            tooltip=t('sunrise', lang)),
-                    ft.Row([ft.Icon(ft.Icons.ARROW_DOWNWARD, size=18), self.sunset_time], spacing=2, tight=True,
+                    ft.Row([ft.Icon(ft.Icons.ARROW_DOWNWARD, size=16, color=ICON_COLOR), self.sunset_time], spacing=2, tight=True,
                            tooltip=t('sunset', lang)),
                 ],
                 spacing=8,
                 alignment=ft.MainAxisAlignment.CENTER,
             ),
-            icon_color='#f9d623',
+            icon_color=SUN_ICON_COLOR,
         )
 
         # Hourly forecast (was the UV forecast). Panels are created in App.process_weather_data()
 
         self.forecast = ft.ExpansionPanelList(
-            expand_icon_color=ft.Colors.WHITE,
-            divider_color=ft.Colors.WHITE,
+            expand_icon_color=ICON_COLOR,
+            divider_color=DIVIDER_COLOR,
+            elevation=0,
             expanded_header_padding=0,
             controls=[],
         )
 
         # City title
 
-        self.user_city = ft.Text('', color=ACCENT, size=18, weight=ft.FontWeight.W_600)
+        self.user_city = ft.Text('', color=ACCENT, size=19, weight=ft.FontWeight.W_600)
         self.title_row_weather = ft.Container(
             ft.Column(
                 [
-                    ft.Text(t('your_city', lang), size=15),
+                    ft.Text(t('your_city', lang), size=13, color=ft.Colors.WHITE_70),
                     ft.Row([self.user_city, ft.Icon(ft.Icons.EDIT_LOCATION_ALT, size=18, color=ACCENT)], spacing=6),
                 ],
                 spacing=2,
@@ -153,8 +163,8 @@ class UIBuilder:
                     self.units_text,
                     ft.CupertinoSwitch(
                         value=Database.get_units() == 'metric',
-                        inactive_track_color=ft.Colors.RED,
-                        active_track_color=ft.Colors.BLUE,
+                        inactive_track_color=SWITCH_INACTIVE,
+                        active_track_color=SWITCH_ACTIVE,
                         on_change=lambda e: self.app.change_system(e)
                     ),
                 ],
@@ -168,7 +178,13 @@ class UIBuilder:
             [
                 ft.Row([self.time_widget, self.general_data], spacing=GAP),
                 ft.Row([self.humidity_info, self.pressure_info], spacing=GAP),
-                ft.Container(self.forecast, border_radius=15),
+                ft.Container(
+                    self.forecast,
+                    border_radius=WIDGET_RADIUS,
+                    border=make_card_border(),
+                    shadow=make_card_shadow(),
+                    clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                ),
                 ft.Row([self.wind_info, self.sun_info], spacing=GAP),
             ],
             spacing=GAP,
@@ -184,9 +200,24 @@ class UIBuilder:
             content=ft.Row([ft.Icon(ft.Icons.LANGUAGE, color=ft.Colors.WHITE),
                             ft.Text(t('start_following', lang), size=18, weight=ft.FontWeight.W_600)],
                            alignment=ft.MainAxisAlignment.CENTER),
-            width=290, height=48, color=ft.Colors.WHITE, bgcolor=ACCENT,
-            style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=15)),
+            width=290, height=50, color=ft.Colors.WHITE, bgcolor=BUTTON_BG,
+            style=ft.ButtonStyle(
+                shape=ft.RoundedRectangleBorder(radius=15),
+                side=ft.BorderSide(1, BORDER_COLOR),
+            ),
             on_click=self.app.get_started
+        )
+
+        welcome_icon = ft.Container(
+            ft.Icon(icon=ft.Icons.WB_SUNNY_ROUNDED, color=ICON_COLOR, size=82),
+            width=150,
+            height=150,
+            border_radius=75,
+            gradient=self.widget_color,
+            border=ft.Border.all(1.5, BORDER_COLOR),
+            shadow=make_card_shadow(),
+            alignment=ft.Alignment.CENTER,
+            margin=ft.Margin(top=30, bottom=55),
         )
 
         self.welcome_page = ft.Container(
@@ -197,7 +228,7 @@ class UIBuilder:
                 [
                     ft.Text(t('welcome', lang), size=30, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE,
                             text_align=ft.TextAlign.CENTER),
-                    ft.Container(ft.Icon(icon=ft.Icons.SUNNY, color=ACCENT, size=160), padding=ft.Padding(top=30, bottom=60)),
+                    welcome_icon,
                     ft.Container(self.start_button),   # replaced by the city search after the click
                 ],
                 alignment=ft.MainAxisAlignment.START,
@@ -224,7 +255,8 @@ class UIBuilder:
         for purpose, required in CONSENT_PURPOSES.items():
             switch = ft.CupertinoSwitch(
                 value=current_consents.get(purpose, False),
-                active_track_color=ft.Colors.GREEN_600,
+                active_track_color=SWITCH_ACTIVE,
+                inactive_track_color=SWITCH_INACTIVE,
                 disabled=required,
                 on_change=None if required else (lambda e, p=purpose: self.app.change_consent(p, e.control.value)),
             )
@@ -258,18 +290,22 @@ class UIBuilder:
                 [
                     ft.Text(t('settings', lang), size=30, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
                     ft.Container(height=10),
-                    ft.Container(ft.Text(t('language', lang), size=16, weight=ft.FontWeight.W_500),
+                    ft.Container(ft.Text(t('language', lang), size=16, weight=ft.FontWeight.W_500, color=ft.Colors.WHITE),
                                  width=CONTROL_WIDTH),
                     ls.dropdown(width=CONTROL_WIDTH),
-                    ft.Divider(height=30, color=ft.Colors.WHITE_54),
+                    ft.Divider(height=30, color=DIVIDER_COLOR),
                     self.switches,
                     ft.Container(height=10),
                     ft.OutlinedButton(t('change_city', lang), icon=ft.Icons.EDIT_LOCATION_ALT, width=CONTROL_WIDTH,
-                                      style=ft.ButtonStyle(color=ft.Colors.WHITE, side=ft.BorderSide(1, ft.Colors.WHITE_54),
-                                                           shape=ft.RoundedRectangleBorder(radius=10)),
+                                      style=ft.ButtonStyle(
+                                          color=ft.Colors.WHITE,
+                                          bgcolor='#1AFFFFFF',
+                                          side=ft.BorderSide(1, BORDER_COLOR),
+                                          shape=ft.RoundedRectangleBorder(radius=12),
+                                      ),
                                       on_click=lambda e: self.app.reset_city(e)),
-                    ft.Divider(height=30, color=ft.Colors.WHITE_54),
-                    ft.Container(ft.Text(t('privacy_settings', lang), size=16, weight=ft.FontWeight.W_500),
+                    ft.Divider(height=30, color=DIVIDER_COLOR),
+                    ft.Container(ft.Text(t('privacy_settings', lang), size=16, weight=ft.FontWeight.W_500, color=ft.Colors.WHITE),
                                  width=CONTROL_WIDTH),
                     ft.Column(consent_controls, spacing=12, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                     ft.Container(height=10),
@@ -280,7 +316,7 @@ class UIBuilder:
                         style=ft.ButtonStyle(
                             color=ft.Colors.RED_200,
                             side=ft.BorderSide(1, ft.Colors.RED_200),
-                            shape=ft.RoundedRectangleBorder(radius=10),
+                            shape=ft.RoundedRectangleBorder(radius=12),
                         ),
                         on_click=lambda e: self.app.confirm_delete_personal_data(e),
                     ),
@@ -294,7 +330,9 @@ class UIBuilder:
                 scroll=ft.ScrollMode.AUTO,
             ),
             margin=ft.Margin(left=20, right=20, top=40, bottom=20),
-            border_radius=20,
+            border_radius=CONTAINER_RADIUS,
+            border=make_card_border(),
+            shadow=make_card_shadow(),
             padding=20,
             gradient=self.widget_color,
             expand=True,
@@ -321,6 +359,8 @@ class UIBuilder:
                 for label, icon, selected, _ in self.nav_pages
             ],
             on_change=lambda e: self.app.navigate(e),
-            bgcolor=self.app.page.bgcolor,
+            bgcolor=SURFACE_COLOR,
+            indicator_color=NAV_INDICATOR_COLOR,
+            border=ft.Border(top=ft.BorderSide(1, DIVIDER_COLOR)),
             visible=False,   # hidden on the welcome page
         )

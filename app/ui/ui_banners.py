@@ -1,22 +1,23 @@
 import flet as ft
 
+from app.config import ACCENT, SUN_ICON_COLOR, SURFACE_COLOR
 from app.translations import t
 
 
 class ErrorBanner:
-    """Yellow banner from UVify. Use it for any error: banner.show('text')."""
+    """Error banner styled to match the calm blue-green theme. Use it for any error: banner.show('text')."""
 
     def __init__(self, app, lang='en'):
         self.app = app
         self.lang = lang
 
         self.banner = ft.Banner(
-            bgcolor=ft.Colors.AMBER_100,
-            leading=ft.Icon(icon=ft.Icons.WARNING_AMBER_ROUNDED, color=ft.Colors.AMBER, size=40),
-            content=ft.Text('', color=ft.Colors.BLACK),
+            bgcolor=SURFACE_COLOR,
+            leading=ft.Icon(icon=ft.Icons.WARNING_AMBER_ROUNDED, color=SUN_ICON_COLOR, size=36),
+            content=ft.Text('', color=ft.Colors.WHITE),
             actions=[
                 ft.TextButton(
-                    content=t('understood', lang), style=ft.ButtonStyle(color=ft.Colors.BLUE),
+                    content=t('understood', lang), style=ft.ButtonStyle(color=ACCENT),
                     on_click=self.close_banner
                 )
             ],
