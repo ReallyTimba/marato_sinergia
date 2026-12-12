@@ -139,12 +139,12 @@ def clinical_summary(rows, fc, days, cut=None):
     }
 
 
-def patterns(rows):
+def patterns(rows, factors=(('sleep_hours', 0), ('stress', 0), ('activity', 1))):
     """Fatigue on the patient's lower vs higher days of sleep and stress (same day) and activity (day before),
     split at the personal median. These are associations, not proven causes."""
     by_date = {r['date']: r for r in rows}
     out = []
-    for key, lag in (('sleep_hours', 0), ('stress', 0), ('activity', 1)):
+    for key, lag in factors:
         pairs = []
         for r in rows:
             source = by_date.get((datetime.date.fromisoformat(r['date']) - datetime.timedelta(days=lag)).isoformat())
@@ -172,3 +172,64 @@ def latest_prediction(today):
         return None
     row = rows[-1]
     return {**row, 'reasons': json.loads(row.get('reasons') or '[]')}
+
+
+# ------------------------------------------------------------------ long term
+
+LONG_DAYS = 3 * 365      # history read for the long-term cards
+TREND_DAYS = 90          # "last 3 months" vs the 3 before
+MIN_LONG = 14            # records needed in a 3-month block or in a season
+SEASONS = ('winter', 'spring', 'summer', 'autumn')   # Dec-Feb, Mar-May, Jun-Aug, Sep-Nov
+
+
+def _records(rows):
+    return [(datetime.date.fromisoformat(r['date']), r) for r in rows if r.get('fatigue') is not None]
+
+
+def monthly(rows, today, cut=None, months=12):
+    """One entry per calendar month with records, newest first."""
+    groups = {}
+    for day, r in _records(rows):
+        if (today.year - day.year) * 12 + today.month - day.month < months:
+            groups.setdefault((day.year, day.month), []).append(r)
+    return [{'year': y, 'month': m, 'n': len(g), 'mean': sum(r['fatigue'] for r in g) / len(g),
+             'high': None if cut is None else sum(r['fatigue'] >= cut for r in g),
+             'symptom_days': sum((r.get('symptoms') or 'none') != 'none' for r in g)}
+            for (y, m), g in sorted(groups.items(), reverse=True)]
+
+
+def long_trend(rows, today):
+    """(mean of the last 3 months, mean of the 3 before), or None without enough records in both."""
+    recent, before = [], []
+    for day, r in _records(rows):
+        age = (today - day).days
+        if 0 <= age < 2 * TREND_DAYS:
+            (recent if age < TREND_DAYS else before).append(r['fatigue'])
+    if min(len(recent), len(before)) < MIN_LONG:
+        return None
+    return sum(recent) / len(recent), sum(before) / len(before)
+
+
+def seasons(rows):
+    """Mean fatigue per season, or None while the records span less than a year.
+    'years' counts the different years behind each mean: with one, it is not yet a pattern."""
+    records = _records(rows)
+    if not records or (records[-1][0] - records[0][0]).days < 364:
+        return None
+    out = []
+    for i, name in enumerate(SEASONS):
+        group = [(d, r['fatigue']) for d, r in records if d.month % 12 // 3 == i]
+        if len(group) >= MIN_LONG:
+            years = {d.year + (d.month == 12) for d, _ in group}   # December belongs to the next winter
+            out.append({'season': name, 'n': len(group), 'years': len(years),
+                        'mean': sum(f for _, f in group) / len(group)})
+    return out
+
+
+def heat_pattern(rows):
+    """Fatigue on the less hot vs hotter days (median of the daily maximum, °C)."""
+    if not rows:
+        return patterns([], (('t_max', 0),))[0]
+    weather = {w['date']: w['t_max']
+               for w in Database.get_rows('daily_weather', start=rows[0]['date'], end=rows[-1]['date'])}
+    return patterns([{**r, 't_max': weather.get(r['date'])} for r in rows], (('t_max', 0),))[0]

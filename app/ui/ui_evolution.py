@@ -1,10 +1,12 @@
 import datetime
+import json
 import logging
 
 import flet as ft
 
 from app import evolution
 from app.charts import ChartTheme, Series, Threshold, formatters as fmt, line_chart
+from app.db_manager import Database
 from app.config import (
     ACCENT, BORDER_COLOR, BUTTON_BG, EVOLUTION_DEFAULT_RANGE, EVOLUTION_RANGES, ICON_COLOR, SUN_ICON_COLOR,
     SWITCH_ACTIVE, SWITCH_INACTIVE,
@@ -199,6 +201,105 @@ class EvolutionPage:
         title = f"{self._tr('notes')} ({len(notes)})"
         return self.ui.widget(self._dropdown(title, items, size=16), padding=10, expand=False)
 
+    def _split_bars(self, p, limit):
+        one = fmt.number(1)
+        bars = []
+        for label, group in (('up_to', 'low'), ('above', 'high')):
+            name = f"{self._tr(label, cut=limit)} · {self._tr('n_days', n=p['n_' + group])}"
+            bars.append(meter(name, one(p[group]), p[group], 10, MID))
+        gap = p['high'] - p['low']
+        verdict = self._tr('same') if abs(gap) < 0.5 else self._tr('diff', d=('+' if gap > 0 else '') + one(gap))
+        return bars + [ft.Text(verdict, size=12, color=ft.Colors.WHITE)]
+
+    def _long_cards(self, history, is_demo, cut):
+        """Months, 3-month trend, seasons and heat: independent of the period buttons."""
+        one, today = fmt.number(1), service.today()
+
+        def note(key):
+            return ft.Text(self._tr(key), size=12, color=ft.Colors.WHITE_70)
+
+        trend = evolution.long_trend(history, today)
+        if trend is None:
+            lines = [note('long_none')]
+        else:
+            gap = trend[0] - trend[1]
+            word = 'stable' if abs(gap) < 0.5 else 'worse' if gap > 0 else 'better'
+            lines = [self._line(self._tr(word), f'{one(trend[1])} → {one(trend[0])}'), note('long_how')]
+        for m in evolution.monthly(history, today, cut):
+            label = f"{m['month']:02d}/{m['year']} · " + self._tr(
+                'month_line', n=m['n'], high='–' if m['high'] is None else m['high'], sym=m['symptom_days'])
+            lines.append(meter(label, one(m['mean']), m['mean'], 10))
+
+        by_season = evolution.seasons(history)
+        if not by_season:
+            season_lines = [note('seasons_none')]
+        else:
+            season_lines = [meter(f"{self._tr(x['season'])} · {self._tr('n_days', n=x['n'])}",
+                                  one(x['mean']), x['mean'], 10) for x in by_season]
+            if min(x['years'] for x in by_season) < 2:
+                season_lines.append(note('seasons_one_year'))
+
+        # never pair the fictitious patient with the real weather
+        heat = None if is_demo else evolution.heat_pattern(history)
+        if heat and heat['enough']:
+            metric = Database.get_units() == 'metric'
+            limit = f"{heat['cut']:.0f} °C" if metric else f"{heat['cut'] * 9 / 5 + 32:.0f} °F"
+            heat_lines = [note('t_max'), *self._split_bars(heat, limit), note('note')]
+        else:
+            heat_lines = [note('none')]
+
+        return [self._card(self._tr('long_title'), lines), self._card(self._tr('seasons_title'), season_lines),
+                self._card(self._tr('heat_title'), heat_lines)]
+
+    def _day_detail(self, day, rows, fc, is_demo):
+        """Everything stored about one day, to see what was going on around it."""
+        one = fmt.number(1)
+        by_date = {r['date']: r for r in rows}
+        row = by_date.get(day.isoformat(), {})
+        before = by_date.get((day - datetime.timedelta(days=1)).isoformat(), {})
+
+        def value(source, key):
+            return '–' if source.get(key) is None else f'{source[key]:g}'
+
+        temp, factors = '–', []
+        if not is_demo:   # never pair the fictitious patient with real weather or forecasts
+            iso = day.isoformat()
+            for w in Database.get_rows('daily_weather', start=iso, end=iso):
+                if w['t_max'] is not None:
+                    metric = Database.get_units() == 'metric'
+                    temp = f"{w['t_max']:.0f} °C" if metric else f"{w['t_max'] * 9 / 5 + 32:.0f} °F"
+            for p in Database.get_rows('predictions', start=iso, end=iso):
+                for r in json.loads(p['reasons'] or '[]'):
+                    # worded as seen from that day: "today" in the key was the day before it
+                    key = r['key'] + ('_yesterday' if r['key'].startswith('fatigue_today') else '')
+                    factors.append(self._line(t(f'pred_reason_{key}', self.lang), f"{r['points']:+.1f}"))
+
+        symptoms = [SYMPTOMS[k][self.lang] if k in SYMPTOMS else k
+                    for k in (x.strip() for x in (row.get('symptoms') or '').split(',')) if k and k != 'none']
+        over = row.get('symptoms_over_24h')
+        values = (
+            ('day_fatigue', value(row, 'fatigue')),
+            ('day_forecast', '–' if fc.get(day.isoformat()) is None else one(fc[day.isoformat()])),
+            ('day_sleep', value(row, 'sleep_hours')),
+            ('day_quality', value(row, 'sleep_quality')),
+            ('day_stress', value(row, 'stress')),
+            ('day_activity', value(row, 'activity')),
+            ('day_activity_before', value(before, 'activity')),
+            ('day_temp', temp),
+            ('day_over24', '–' if over is None else self._tr('yes' if over else 'no')),
+        )
+        controls = [ft.Text(f'{day:%d/%m/%Y}', size=15, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)]
+        if not row:
+            controls.append(ft.Text(self._tr('day_no_record'), size=13, color=ft.Colors.WHITE_70))
+        controls += [self._line(self._tr(k), v) for k, v in values]
+        for key, text in (('day_symptoms', ', '.join(symptoms)), ('day_note', (row.get('note') or '').strip())):
+            controls += [ft.Text(self._tr(key), size=13, color=ft.Colors.WHITE_70),
+                         ft.Text(text or '–', size=13, color=ft.Colors.WHITE)]
+        if factors:
+            controls += [ft.Text(self._tr('day_factors'), size=13, weight=ft.FontWeight.W_600,
+                                 color=ft.Colors.WHITE), *factors]
+        return controls
+
     def _patterns_card(self, rows):
         """Same card (and same data) for patient and clinician."""
         one = fmt.number(1)
@@ -209,12 +310,7 @@ class EvolutionPage:
                 controls.append(ft.Text(self._tr('none'), size=13, color=ft.Colors.WHITE_70))
                 continue
             limit = one(p['cut']) + ' h' if p['key'] == 'sleep_hours' else f"{p['cut']:g}"
-            for label, group in (('up_to', 'low'), ('above', 'high')):
-                name = f"{self._tr(label, cut=limit)} · {self._tr('n_days', n=p['n_' + group])}"
-                controls.append(meter(name, one(p[group]), p[group], 10, MID))
-            gap = p['high'] - p['low']
-            verdict = self._tr('same') if abs(gap) < 0.5 else self._tr('diff', d=('+' if gap > 0 else '') + one(gap))
-            controls.append(ft.Text(verdict, size=12, color=ft.Colors.WHITE))
+            controls += self._split_bars(p, limit)
         controls += [ft.Text(self._tr('note'), size=11, color=ft.Colors.WHITE_60),
                      self._info(self._tr('info_pattern', days=max(CLINICIAN_RANGES)))]
         return self._card(self._tr('patterns'), controls)
@@ -235,7 +331,7 @@ class EvolutionPage:
         lines.append(self._info(self._tr('info_reasons', n=p['days'], usual=fmt.number(1)(p['usual']))))
         return self._card(self._tr('reasons', date=f'{date:%d/%m}'), lines)
 
-    def _clinician_cards(self, period, rows, s, cut):
+    def _clinician_cards(self, period, rows, s, cut, is_demo, fc):
         one = fmt.number(1)
 
         def show(value, f=one):
@@ -256,7 +352,29 @@ class EvolutionPage:
                     self._line(self._tr('error'), show(s['error']))]
 
         start = service.today() - datetime.timedelta(days=s['days'] - 1)
-        daily = [day_strip(period, start, s['days'], cut),
+        detail = ft.Column(spacing=6, visible=False)
+
+        def close_day(e=None):
+            detail.visible = False
+            self.ui.app.page.update()
+
+        def close_button(icon):
+            return ft.Container(ft.Icon(icon, size=26, color=ft.Colors.WHITE), on_click=close_day, padding=8,
+                                alignment=ft.Alignment.CENTER)
+
+        def open_day(day):
+            if detail.visible and detail.data == day:   # tapping the same square again closes it
+                close_day()
+                return
+            date, *values = self._day_detail(day, rows, fc, is_demo)
+            header = ft.Row([ft.Container(date, expand=True), close_button(ft.Icons.CLOSE)])
+            # a second button at the end: the detail can be taller than a phone screen
+            detail.controls = [header, *values, close_button(ft.Icons.KEYBOARD_ARROW_UP)]
+            detail.data, detail.visible = day, True
+            self.ui.app.page.update()
+
+        daily = [day_strip(period, start, s['days'], cut, open_day),
+                 ft.Text(self._tr('tap_hint'), size=12, color=ft.Colors.WHITE), detail,
                  ft.Text(self._tr('legend'), size=11, color=ft.Colors.WHITE_60),
                  bar('high', 'high', s['logged'], HIGH, show(s['high'], lambda v: f"{v} / {s['logged']}")),
                  self._line(self._tr('streak'), show(s['streak'], str))]
@@ -273,6 +391,7 @@ class EvolutionPage:
 
         return [self._card(self._tr('fatigue_card'), fatigue), self._card(self._tr('daily'), daily),
                 self._card(self._tr('summary'), habits), self._card(self._tr('symptoms_card'), symptoms),
+                *self._long_cards(rows if is_demo else evolution.load_history(evolution.LONG_DAYS)[0], is_demo, cut),
                 self._patterns_card(rows), self._notes_card(period)]
 
     # ---------------------------------------------------------------- data -> controls
@@ -315,7 +434,7 @@ class EvolutionPage:
         self.clinician_box.visible = self.clinician
         if self.clinician:
             summary = evolution.clinical_summary(period, fc, self.days, cut)
-            self.clinician_box.controls = self._clinician_cards(period, rows, summary, cut)
+            self.clinician_box.controls = self._clinician_cards(period, rows, summary, cut, is_demo, fc)
         else:
             self._fill_tiles(evolution.summarize(period, fc, self.days))
             # patterns need more history than the shortest range, so they use everything loaded
