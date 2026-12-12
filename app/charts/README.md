@@ -1,132 +1,132 @@
-# `app.charts` · Gràfics reutilitzables per a Flet
+# `app.charts` · Reusable charts for Flet
 
-Llibreria genèrica: no coneix pacients, meteo ni costos. Cada funció rep **dades + opcions** i retorna un control de Flet que es pot afegir a qualsevol pàgina.
+A generic library: it knows nothing about patients, weather or costs. Each function takes **data + options** and returns a Flet control that can be added to any page.
 
 ```
 pip install flet==1.1.4 flet-charts==1.1.4
-python -m app.charts.demo            # tots els gràfics, amb un selector d'estils (afegeix --web per al navegador)
+python -m app.charts.demo            # all the charts, with a style selector (add --web for the browser)
 ```
 
-## Ús ràpid
+## Quick start
 
 ```python
 from app.charts import bar_chart, Series, formatters as fmt
 
-page.add(bar_chart(["Gen", "Feb", "Mar"], [Series("Cost", [120, 80, 150])],
-                   title="Cost mensual", value_format=fmt.currency("€"), card=True))
+page.add(bar_chart(["Jan", "Feb", "Mar"], [Series("Cost", [120, 80, 150])],
+                   title="Monthly cost", value_format=fmt.currency("€"), card=True))
 ```
 
-## Gràfics disponibles
+## Available charts
 
-| Funció | Per a què | Entrada principal |
+| Function | What it's for | Main input |
 |---|---|---|
-| `bar_chart(categories, series)` | Comparar valors; `stacked=True` per apilar | categories + sèries |
-| `line_chart(series)` | Evolució; eix X de dates, text o números | `Series` (amb `x` opcional) |
-| `area_chart(series)` | Com la línia, omplint l'àrea | igual que `line_chart` |
-| `pie_chart(data)` | Proporcions; `donut=True` + `center="text"` | `{"etiqueta": valor}` |
-| `scatter_chart(series)` | Relació entre dues variables | `Series(nom, values=y, x=x)` |
-| `calendar_heatmap(data)` | Un color per dia, per setmanes | `{date: valor}` |
-| `event_timeline(events)` | Esdeveniments puntuals o amb durada | llista d'`Event` |
+| `bar_chart(categories, series)` | Comparing values; `stacked=True` to stack | categories + series |
+| `line_chart(series)` | Change over time; X axis of dates, text or numbers | `Series` (with optional `x`) |
+| `area_chart(series)` | Like the line chart, filling the area | same as `line_chart` |
+| `pie_chart(data)` | Proportions; `donut=True` + `center="text"` | `{"label": value}` |
+| `scatter_chart(series)` | Relationship between two variables | `Series(name, values=y, x=x)` |
+| `calendar_heatmap(data)` | One color per day, by weeks | `{date: value}` |
+| `event_timeline(events)` | One-off events or events with a duration | list of `Event` |
 
-## Com entren les dades
+## How data goes in
 
-| Tipus | Exemple |
+| Type | Example |
 |---|---|
-| `Series(nom, values, x=None, color=None)` | `Series("Temp", [20, 22, None, 25], x=[d1, d2, d3, d4])` |
-| Diccionari (una sèrie per clau) | `{"2025": [3, 5, 4], "2026": [4, 6, 7]}` |
-| Llista de números | `[3, 5, 4]` |
-| `Slice(label, value, color)` o tuples | `[("Fet", 18), ("Pendent", 12)]` |
-| `Threshold(value, label, color)` | línia de referència: `thresholds=[Threshold(28, "Calor")]` |
-| `Event(label, start, end=None, color=None)` | sense `end` = puntual |
-| DataFrame de pandas (opcional) | `series_from_dataframe(df, x="data", columns=["a", "b"])` |
+| `Series(name, values, x=None, color=None)` | `Series("Temp", [20, 22, None, 25], x=[d1, d2, d3, d4])` |
+| Dictionary (one series per key) | `{"2025": [3, 5, 4], "2026": [4, 6, 7]}` |
+| List of numbers | `[3, 5, 4]` |
+| `Slice(label, value, color)` or tuples | `[("Done", 18), ("Pending", 12)]` |
+| `Threshold(value, label, color)` | reference line: `thresholds=[Threshold(28, "Hot")]` |
+| `Event(label, start, end=None, color=None)` | without `end` = one-off |
+| pandas DataFrame (optional) | `series_from_dataframe(df, x="date", columns=["a", "b"])` |
 
-Un valor `None` deixa un forat a la línia o una barra buida. `x` pot ser números, `date`/`datetime` o text.
+A `None` value leaves a gap in the line or an empty bar. `x` can be numbers, `date`/`datetime` or text.
 
-## Opcions comunes
+## Common options
 
-Totes les funcions accepten (quan té sentit): `title`, `subtitle`, `card`, `height`, `width` (per defecte ocupa tot l'ample), `value_format`, `theme`, `style`, `customize`, `empty_text`, `show_legend`, `toggle_legend`. A barres i línies també: `x_title`, `y_title`, `y_min`, `y_max`.
+All functions accept (where it makes sense): `title`, `subtitle`, `card`, `height`, `width` (fills the full width by default), `value_format`, `theme`, `style`, `customize`, `empty_text`, `show_legend`, `toggle_legend`. Bar and line charts also accept: `x_title`, `y_title`, `y_min`, `y_max`.
 
-- **Llegenda interactiva:** tocar un element amaga/mostra aquella sèrie (sempre en queda una de visible).
-- **Interacció:** `on_select` a barres, circular, calendari i línia de temps (`on_select(...)` rep l'element tocat).
-- **Sense dades:** si no hi ha dades es mostra un text en lloc del gràfic.
+- **Interactive legend:** tapping an item hides/shows that series (one always stays visible).
+- **Interaction:** `on_select` on bar, pie, calendar and timeline charts (`on_select(...)` receives the tapped element).
+- **No data:** if there is no data, a text is shown instead of the chart.
 
 ## Formats
 
 ```python
 from app.charts import formatters as fmt
-fmt.number(1, " °C")     # 21,5 °C          fmt.currency("€")   # 1.250 €
-fmt.percent()            # 45 %             fmt.date_label("%d/%m")   # per a eixos de dates
-fmt.set_locale("es")     # idioma global ('ca', 'es', 'en')
+fmt.set_locale("en")     # global language ('ca', 'es', 'en')
+fmt.number(1, " °C")     # 21.5 °C          fmt.currency("€")   # €1,250
+fmt.percent()            # 45%              fmt.date_label("%m/%d")   # for date axes
 ```
-Qualsevol funció `valor -> text` també serveix com a `value_format`.
+Any `value -> text` function also works as a `value_format`.
 
-## Personalització en 3 capes
+## Customization in 3 layers
 
-Cada capa sobreescriu l'anterior. Per defecte els gràfics són **transparents** i usen colors semàntics de Flet, així que hereten el fons de l'app i funcionen en mode clar i fosc.
+Each layer overrides the previous one. By default, charts are **transparent** and use Flet's semantic colors, so they inherit the app's background and work in light and dark mode.
 
 ```python
 from app.charts import ChartTheme, Style, set_default_theme
 
-# 1. Global: tots els gràfics (es fa una sola vegada, p. ex. a main.py)
+# 1. Global: all charts (done only once, e.g. in main.py)
 set_default_theme(ChartTheme.soft())
 
-# 2. Per gràfic: un tema sencer o només uns quants canvis
+# 2. Per chart: a whole theme or just a few changes
 bar_chart(..., theme=ChartTheme.glass())
 line_chart(..., style=Style(line_width=5, legend_position="top", show_grid=False))
 
-# 3. Accés directe al control de Flet (per a qualsevol cosa no exposada)
+# 3. Direct access to the Flet control (for anything not exposed)
 bar_chart(..., customize=lambda chart: setattr(chart, "opacity", 0.9))
 ```
 
-`Style(...)` avisa si t'equivoques en un nom. `theme.copy(height=300)` fa una còpia modificada. Les sèries de línies també tenen opcions pròpies: `Series(..., line_width=5, dash=True, curved=True, fill=True, show_points=False)`.
+`Style(...)` warns you if you get a name wrong. `theme.copy(height=300)` makes a modified copy. Line series also have their own options: `Series(..., line_width=5, dash=True, curved=True, fill=True, show_points=False)`.
 
-### Presets (`ChartTheme.xxx(**canvis)`)
+### Presets (`ChartTheme.xxx(**changes)`)
 
-| Preset | Per a què |
+| Preset | What it's for |
 |---|---|
-| `default()` | transparent, hereta el tema de Flet |
-| `minimal()` | sense línia d'eixos, graelles suaus discontínues |
-| `compact()` | espais petits: tipografia i alçades reduïdes |
-| `high_contrast()` | text gran, línies gruixudes, graelles marcades |
-| `soft()` | targeta molt rodona amb ombra, barres en pastilla amb "carril" |
-| `glass()` | targeta translúcida amb desenfocament, per sobre de degradats o imatges |
-| `on_dark()` / `on_light()` | text fix clar/fosc per a fons propis que no segueixen el tema de Flet |
-| `from_color("#6C4AB6")` | paleta monocroma derivada del color de marca |
+| `default()` | transparent, inherits the Flet theme |
+| `minimal()` | no axis lines, soft dashed gridlines |
+| `compact()` | small spaces: reduced typography and heights |
+| `high_contrast()` | large text, thick lines, strong gridlines |
+| `soft()` | very rounded card with shadow, pill-shaped bars with a "track" |
+| `glass()` | translucent card with blur, to sit on top of gradients or images |
+| `on_dark()` / `on_light()` | fixed light/dark text for custom backgrounds that don't follow the Flet theme |
+| `from_color("#6C4AB6")` | monochrome palette derived from the brand color |
 
-Combinables: `ChartTheme.on_dark(card=True, card_bgcolor="#1E1E2E", card_radius=20)`.
+They can be combined: `ChartTheme.on_dark(card=True, card_bgcolor="#1E1E2E", card_radius=20)`.
 
-### Què es pot canviar (camps de `ChartTheme` / `Style`)
+### What can be changed (`ChartTheme` / `Style` fields)
 
-| Àrea | Camps |
+| Area | Fields |
 |---|---|
 | Colors | `palette`, `text_color`, `muted_color`, `grid_color`, `axis_color`, `plot_bgcolor` |
-| Tipografia | `font_family`, `title_size`, `title_weight`, `title_align`, `subtitle_size`, `label_size`, `legend_size` |
-| Targeta | `card`, `card_bgcolor`, `card_gradient`, `card_border_color`, `card_border_width`, `card_radius`, `card_padding`, `card_shadow`, `card_blur` |
-| Llegenda | `legend_position` (bottom/top/left/right/none), `legend_align`, `legend_marker` (circle/square/line), `legend_marker_size` |
-| Graelles i eixos | `show_grid`, `grid_dash`, `grid_width`, `show_axis_line`, `show_x_labels`, `show_y_labels` |
+| Typography | `font_family`, `title_size`, `title_weight`, `title_align`, `subtitle_size`, `label_size`, `legend_size` |
+| Card | `card`, `card_bgcolor`, `card_gradient`, `card_border_color`, `card_border_width`, `card_radius`, `card_padding`, `card_shadow`, `card_blur` |
+| Legend | `legend_position` (bottom/top/left/right/none), `legend_align`, `legend_marker` (circle/square/line), `legend_marker_size` |
+| Gridlines and axes | `show_grid`, `grid_dash`, `grid_width`, `show_axis_line`, `show_x_labels`, `show_y_labels` |
 | Tooltips | `tooltip_bgcolor`, `tooltip_text_color`, `tooltip_radius`, `tooltip_padding` |
-| Mides generals | `height`, `plot_padding`, `animation` |
-| Barres | `bar_radius`, `bar_round_bottom`, `bar_width`, `bar_track_color` |
-| Línies i punts | `line_width`, `point_radius`, `area_opacity`, `scatter_radius` |
-| Circular | `pie_size`, `donut_ratio`, `pie_gap`, `pie_start_angle`, `pie_label_size`, `pie_center_size`, `pie_border_width`, `pie_border_color` |
-| Calendari | `cell_size`, `cell_radius`, `cell_gap`, `empty_cell_color`, `heat_min_opacity` |
-| Línia de temps | `row_height`, `show_row_dividers` |
-| Textos | `empty_text` |
+| General sizes | `height`, `plot_padding`, `animation` |
+| Bars | `bar_radius`, `bar_round_bottom`, `bar_width`, `bar_track_color` |
+| Lines and points | `line_width`, `point_radius`, `area_opacity`, `scatter_radius` |
+| Pie | `pie_size`, `donut_ratio`, `pie_gap`, `pie_start_angle`, `pie_label_size`, `pie_center_size`, `pie_border_width`, `pie_border_color` |
+| Calendar | `cell_size`, `cell_radius`, `cell_gap`, `empty_cell_color`, `heat_min_opacity` |
+| Timeline | `row_height`, `show_row_dividers` |
+| Texts | `empty_text` |
 
-`card=True/False` en un gràfic té prioritat sobre `theme.card`.
+`card=True/False` on a chart takes priority over `theme.card`.
 
-### Consells per a fons "difícils"
+### Tips for "difficult" backgrounds
 
-- **Degradats o imatges:** `ChartTheme.glass()` (o `on_dark()` + `card=True`) manté el text llegible i separa el gràfic del fons.
-- **Vores rodones:** `card_radius` s'aplica a la targeta; `bar_radius`, `cell_radius` i `legend_marker` ajusten la resta perquè quadri.
-- **App amb colors de marca:** `ChartTheme.from_color(...)` o la teva `palette`.
+- **Gradients or images:** `ChartTheme.glass()` (or `on_dark()` + `card=True`) keeps the text readable and separates the chart from the background.
+- **Rounded corners:** `card_radius` applies to the card; `bar_radius`, `cell_radius` and `legend_marker` adjust the rest so that it all matches.
+- **App with brand colors:** `ChartTheme.from_color(...)` or your own `palette`.
 
-## Afegir un gràfic nou
+## Adding a new chart
 
-1. Crea `app/charts/nom.py` amb una funció `nom_chart(dades, *, title=None, ..., theme=None)`.
-2. Dins, defineix `render(hidden)` que retorna el control de Flet, i retorna `framed(render, items=..., has_data=..., theme=theme, ...)` (a `_common.py`): ja posa títol, llegenda, estat buit i `card`.
-3. Exporta-la a `__init__.py` i afegeix un exemple a `demo.py`.
+1. Create `app/charts/name.py` with a function `name_chart(data, *, title=None, ..., theme=None)`.
+2. Inside it, define `render(hidden)`, which returns the Flet control, and return `framed(render, items=..., has_data=..., theme=theme, ...)` (in `_common.py`): it already adds the title, legend, empty state and `card`.
+3. Export it in `__init__.py` and add an example to `demo.py`.
 
-## Limitacions conegudes
+## Known limitations
 
-Barres només verticals · dates per dia (no per hora) · l'àrea no admet apilat · la dispersió no dibuixa línia de tendència · `on_select` encara no hi és a línies ni dispersió.
+Vertical bars only · dates by day (not by hour) · area charts don't support stacking · scatter charts don't draw a trend line · `on_select` isn't available yet on line or scatter charts.

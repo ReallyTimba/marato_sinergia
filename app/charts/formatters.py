@@ -1,8 +1,8 @@
-"""Formatadors de valors per a etiquetes d'eixos, tooltips i llegendes.
+"""Value formatters for axis labels, tooltips and legends.
 
-Cada funció retorna un *formatador*: una funció ``valor -> text`` que es pot
-passar als gràfics (``value_format=fmt.currency("€")``). També es pot passar
-qualsevol funció pròpia amb aquesta mateixa signatura.
+Each function returns a *formatter*: a ``value -> text`` function that can be
+passed to the charts (``value_format=fmt.currency("€")``). You can also pass
+any function of your own with the same signature.
 """
 from __future__ import annotations
 
@@ -11,20 +11,20 @@ from typing import Callable
 
 Formatter = Callable[[float], str]
 
-# (separador de milers, separador decimal)
+# (thousands separator, decimal separator)
 _SEPARATORS = {"en": (",", "."), "ca": (".", ","), "es": (".", ",")}
-_locale = "ca"
+_locale = "en"
 
 
 def set_locale(locale: str) -> None:
-    """Idioma per defecte dels números ('ca', 'es' o 'en')."""
+    """Default language for numbers ('ca', 'es' or 'en')."""
     global _locale
     _locale = locale
 
 
 def _fmt(value: float, decimals: int | None, locale: str | None) -> str:
     thousands, decimal = _SEPARATORS.get(locale or _locale, _SEPARATORS["en"])
-    if decimals is None:  # automàtic: sense decimals si és enter, si no fins a 2
+    if decimals is None:  # automatic: no decimals if integer, otherwise up to 2
         decimals = 0 if abs(value - round(value)) < 1e-9 else 2
         text = f"{value:,.{decimals}f}"
         if decimals:
@@ -35,12 +35,12 @@ def _fmt(value: float, decimals: int | None, locale: str | None) -> str:
 
 
 def number(decimals: int | None = None, unit: str = "", locale: str | None = None) -> Formatter:
-    """Número amb separadors. ``number(1, " °C")`` -> '21,5 °C'."""
+    """Number with separators. ``number(1, " °C")`` -> '21.5 °C'."""
     return lambda v: _fmt(v, decimals, locale) + unit
 
 
 def currency(symbol: str = "€", decimals: int = 0, locale: str | None = None) -> Formatter:
-    """Moneda. En ca/es el símbol va al darrere ('1.250 €'); en en, al davant."""
+    """Currency. In ca/es the symbol goes after ('1.250 €'); in en, before ('€1,250')."""
     def f(v: float) -> str:
         text = _fmt(v, decimals, locale)
         return f"{symbol}{text}" if (locale or _locale) == "en" else f"{text} {symbol}"
@@ -48,12 +48,12 @@ def currency(symbol: str = "€", decimals: int = 0, locale: str | None = None) 
 
 
 def percent(decimals: int = 0, ratio: bool = False, locale: str | None = None) -> Formatter:
-    """Percentatge. Per defecte el valor ja és en % (45 -> '45 %');
-    amb ``ratio=True`` és una fracció (0.45 -> '45 %')."""
+    """Percentage. By default the value is already in % (45 -> '45%');
+    with ``ratio=True`` it is a fraction (0.45 -> '45%')."""
     k = 100 if ratio else 1
-    return lambda v: _fmt(v * k, decimals, locale) + " %"
+    return lambda v: _fmt(v * k, decimals, locale) + ("%" if (locale or _locale) == "en" else " %")
 
 
 def date_label(pattern: str = "%d/%m") -> Formatter:
-    """Data a partir d'un ordinal (és com els gràfics guarden les dates)."""
+    """Date from an ordinal (this is how the charts store dates)."""
     return lambda v: date.fromordinal(int(v)).strftime(pattern)

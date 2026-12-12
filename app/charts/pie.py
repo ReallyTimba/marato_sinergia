@@ -1,4 +1,4 @@
-"""Gràfic circular i d'anell (donut)."""
+"""Pie and donut chart."""
 from __future__ import annotations
 
 from typing import Mapping
@@ -33,14 +33,14 @@ def pie_chart(
     empty_text: str | None = None,
     on_select: Callable[[str, float], None] | None = None,
 ) -> ft.Control:
-    """Gràfic circular.
+    """Pie chart.
 
-    ``data``          ``{"etiqueta": valor}``, llista de ``Slice`` o de tuples ``(etiqueta, valor[, color])``.
-    ``donut``         fa un forat al mig; allà es pot posar ``center`` (text o qualsevol control).
-    ``show_percent``  mostra el % dins de cada porció (només si ocupa prou).
-    ``on_select``     ``f(etiqueta, valor)`` en tocar una porció.
+    ``data``          ``{"label": value}``, list of ``Slice`` or of ``(label, value[, color])`` tuples.
+    ``donut``         makes a hole in the middle; ``center`` (text or any control) can go there.
+    ``show_percent``  shows the % inside each slice (only if it is big enough).
+    ``on_select``     ``f(label, value)`` when a slice is tapped.
 
-    La llegenda mostra etiqueta, valor i percentatge; tocar-la amaga/mostra la porció.
+    The legend shows label, value and percentage; tapping it hides/shows the slice.
     """
     theme = resolve(theme, style)
     value_format = value_format or fmt.number()

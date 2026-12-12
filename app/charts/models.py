@@ -1,7 +1,7 @@
-"""Estructures de dades d'entrada dels gràfics.
+"""Input data structures of the charts.
 
-Els gràfics accepten també formes més còmodes (llistes, diccionaris,
-DataFrames de pandas) i les converteixen amb ``to_series`` / ``to_slices``.
+The charts also accept more convenient forms (lists, dictionaries,
+pandas DataFrames) and convert them with ``to_series`` / ``to_slices``.
 """
 from __future__ import annotations
 
@@ -11,17 +11,17 @@ from typing import Any, Mapping, Sequence
 
 @dataclass
 class Series:
-    """Una sèrie de dades.
+    """A data series.
 
-    ``values`` pot contenir ``None`` (forat: la línia s'interromp).
-    ``x`` és opcional; si no hi és, s'usen 0, 1, 2... Pot ser numèric,
-    ``date``/``datetime`` o text (categories).
+    ``values`` may contain ``None`` (gap: the line is interrupted).
+    ``x`` is optional; if missing, 0, 1, 2... are used. It can be numeric,
+    ``date``/``datetime`` or text (categories).
     """
     name: str
     values: Sequence[float | None]
     x: Sequence[Any] | None = None
     color: str | None = None
-    # Opcions per sèrie (només gràfics de línies/àrees); None = segueix el gràfic/tema
+    # Per-series options (line/area charts only); None = follow the chart/theme
     line_width: float | None = None
     dash: bool | Sequence[int] | None = None     # True = [6, 4]
     curved: bool | None = None
@@ -31,7 +31,7 @@ class Series:
 
 @dataclass
 class Slice:
-    """Una porció d'un gràfic circular."""
+    """A slice of a pie chart."""
     label: str
     value: float
     color: str | None = None
@@ -39,7 +39,7 @@ class Slice:
 
 @dataclass
 class Threshold:
-    """Línia horitzontal de referència (llindar) en un gràfic de línies."""
+    """Horizontal reference line (threshold) in a line chart."""
     value: float
     label: str | None = None
     color: str | None = None
@@ -47,15 +47,15 @@ class Threshold:
 
 @dataclass
 class Event:
-    """Esdeveniment d'una línia de temps: puntual (sense ``end``) o amb durada."""
+    """Timeline event: one-off (without ``end``) or with a duration."""
     label: str
-    start: Any            # date o datetime
+    start: Any            # date or datetime
     end: Any = None
     color: str | None = None
 
 
 def to_series(data: Any) -> list[Series]:
-    """Accepta: ``Series``, llista de ``Series``, ``{"nom": [valors]}`` o una llista de números."""
+    """Accepts: ``Series``, list of ``Series``, ``{"name": [values]}`` or a list of numbers."""
     if data is None:
         return []
     if isinstance(data, Series):
@@ -69,11 +69,11 @@ def to_series(data: Any) -> list[Series]:
         return data
     if all(isinstance(v, (int, float)) or v is None for v in data):
         return [Series("", data)]
-    raise TypeError("Format de dades no reconegut: usa Series, dict o llista de números.")
+    raise TypeError("Unrecognized data format: use Series, dict or list of numbers.")
 
 
 def to_slices(data: Any) -> list[Slice]:
-    """Accepta: ``{"etiqueta": valor}``, llista de ``Slice`` o de tuples ``(etiqueta, valor[, color])``."""
+    """Accepts: ``{"label": value}``, list of ``Slice`` or of ``(label, value[, color])`` tuples."""
     if data is None:
         return []
     if isinstance(data, Mapping):
@@ -85,14 +85,14 @@ def to_slices(data: Any) -> list[Slice]:
 
 
 def series_from_dataframe(df, x: str | None = None, columns: Sequence[str] | None = None) -> list[Series]:
-    """Converteix un DataFrame de pandas en sèries (pandas és opcional: no s'importa).
+    """Convert a pandas DataFrame into series (pandas is optional: it is not imported).
 
-    ``x`` és la columna de l'eix X; ``columns`` les columnes a dibuixar
-    (per defecte totes les numèriques restants)."""
+    ``x`` is the X axis column; ``columns`` the columns to plot
+    (by default all the remaining numeric ones)."""
     xs = list(df[x]) if x else None
     if columns is None:
         columns = [c for c in df.columns if c != x and str(df[c].dtype)[:1] in "if"]
     return [
-        Series(str(c), [None if v != v else v for v in df[c]], x=xs)  # v != v detecta NaN
+        Series(str(c), [None if v != v else v for v in df[c]], x=xs)  # v != v detects NaN
         for c in columns
     ]

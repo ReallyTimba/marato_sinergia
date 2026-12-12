@@ -1,4 +1,4 @@
-"""Gràfic de dispersió (relació entre dues variables)."""
+"""Scatter chart (relationship between two variables)."""
 from __future__ import annotations
 
 from typing import Mapping
@@ -36,9 +36,9 @@ def scatter_chart(
     customize: Callable[[Any], Any] | None = None,
     empty_text: str | None = None,
 ) -> ft.Control:
-    """Gràfic de dispersió. Cada ``Series`` aporta els punts ``(x, y)``:
-    ``Series("Nom", values=[y...], x=[x...])``. ``x`` pot ser numèric o ``date``.
-    Els parells amb ``None`` s'ometen."""
+    """Scatter chart. Each ``Series`` provides the ``(x, y)`` points:
+    ``Series("Name", values=[y...], x=[x...])``. ``x`` can be numeric or ``date``.
+    Pairs with ``None`` are skipped."""
     theme = resolve(theme, style)
     value_format = value_format or fmt.number()
     all_series = to_series(series)
@@ -49,10 +49,10 @@ def scatter_chart(
     def xnum(v: Any) -> float:
         return float(v.toordinal()) if is_date else float(v)
 
-    data = []   # per sèrie: llista de (x, y)
+    data = []   # per series: list of (x, y)
     for s in all_series:
         if s.x is None or len(s.x) != len(s.values):
-            raise ValueError(f"La sèrie '{s.name}' necessita 'x' amb tants valors com 'values'.")
+            raise ValueError(f"Series '{s.name}' needs 'x' with as many values as 'values'.")
         data.append([(xnum(x), y) for x, y in zip(s.x, s.values) if x is not None and y is not None])
     items = [LegendItem(s.name, s.name, colors[i]) for i, s in enumerate(all_series) if s.name]
     if show_legend is None:

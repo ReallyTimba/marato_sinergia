@@ -1,4 +1,4 @@
-"""Gràfic de barres (agrupades o apilades)."""
+"""Bar chart (grouped or stacked)."""
 from __future__ import annotations
 
 from typing import Mapping
@@ -39,15 +39,15 @@ def bar_chart(
     empty_text: str | None = None,
     on_select: Callable[[str, str | None, float | None], None] | None = None,
 ) -> ft.Control:
-    """Gràfic de barres.
+    """Bar chart.
 
-    ``categories``  etiquetes de l'eix X (una per grup de barres).
-    ``series``      ``Series``, llista de ``Series``, ``{"nom": [valors]}`` o llista de números.
-                    Cada sèrie ha de tenir un valor per categoria (``None`` = sense barra).
-    ``stacked``     apila les sèries en una sola barra per categoria.
-    ``on_select``   ``f(categoria, nom_sèrie, valor)`` en tocar una barra.
+    ``categories``  X axis labels (one per group of bars).
+    ``series``      ``Series``, list of ``Series``, ``{"name": [values]}`` or list of numbers.
+                    Each series must have one value per category (``None`` = no bar).
+    ``stacked``     stacks the series into a single bar per category.
+    ``on_select``   ``f(category, series_name, value)`` when a bar is tapped.
 
-    Tocar un element de la llegenda amaga o mostra aquella sèrie.
+    Tapping a legend item hides or shows that series.
     """
     theme = resolve(theme, style)
     value_format = value_format or fmt.number()
@@ -56,7 +56,7 @@ def bar_chart(
     for s in all_series:
         if len(s.values) != len(cats):
             raise ValueError(
-                f"La sèrie '{s.name}' té {len(s.values)} valors però hi ha {len(cats)} categories.")
+                f"Series '{s.name}' has {len(s.values)} values but there are {len(cats)} categories.")
 
     colors = [s.color or theme.color(i) for i, s in enumerate(all_series)]
     items = [LegendItem(s.name, s.name, colors[i]) for i, s in enumerate(all_series) if s.name]
@@ -68,7 +68,7 @@ def bar_chart(
         vis = [(i, s) for i, s in enumerate(all_series) if s.name not in hidden]
         n = len(cats)
 
-        # --- rang de l'eix Y ------------------------------------------------
+        # --- Y axis range ---------------------------------------------------
         lo = hi = 0.0
         for ci in range(n):
             vals = [s.values[ci] or 0 for _, s in vis]
@@ -85,7 +85,7 @@ def bar_chart(
             hi = lo + 1
         ticks = nice_ticks(lo, hi)
 
-        # --- barres ---------------------------------------------------------
+        # --- bars -----------------------------------------------------------
         per_group = 22 if n <= 7 else 14 if n <= 14 else 8 if n <= 31 else 4
         w = bar_width or theme.bar_width or (per_group if stacked else max(4, per_group // max(len(vis), 1)))
         r = theme.bar_radius
@@ -120,12 +120,12 @@ def bar_chart(
                         show_tooltip=v is not None))
             groups.append(fch.BarChartGroup(x=ci, rods=rods, spacing=2))
 
-        if theme.bar_track_color:   # "carril" darrere de cada barra
+        if theme.bar_track_color:   # "track" behind each bar
             for g in groups:
                 for rod in g.rods:
                     rod.bgcolor, rod.bg_from_y, rod.bg_to_y = theme.bar_track_color, ticks[0], ticks[-1]
 
-        # --- gràfic ---------------------------------------------------------
+        # --- chart ----------------------------------------------------------
         step = every_nth(n)
         chart = fch.BarChart(
             groups=groups,
