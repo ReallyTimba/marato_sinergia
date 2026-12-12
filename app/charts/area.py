@@ -1,4 +1,4 @@
-"""Gràfic d'àrees: un gràfic de línies amb l'espai sota la línia omplert."""
+"""Area chart: a line chart with the space under the line filled."""
 from __future__ import annotations
 
 from typing import Any
@@ -9,6 +9,6 @@ from .line import line_chart
 
 
 def area_chart(series: Any, **kwargs) -> ft.Control:
-    """Admet exactament els mateixos paràmetres que ``line_chart`` (``fill`` ja ve activat)."""
+    """Takes exactly the same parameters as ``line_chart`` (``fill`` is already on)."""
     kwargs.setdefault("fill", True)
     return line_chart(series, **kwargs)

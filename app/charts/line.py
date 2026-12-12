@@ -1,4 +1,4 @@
-"""Gràfic de línies (amb dates, categories o números a l'eix X)."""
+"""Line chart (with dates, categories or numbers on the X axis)."""
 from __future__ import annotations
 
 from typing import Mapping
@@ -66,17 +66,17 @@ def line_chart(
     customize: Callable[[Any], Any] | None = None,
     empty_text: str | None = None,
 ) -> ft.Control:
-    """Gràfic de línies amb una o més sèries.
+    """Line chart with one or more series.
 
-    ``series``      ``Series`` (amb ``x`` opcional: números, dates o text), llista de
-                    ``Series``, ``{"nom": [valors]}`` o llista de números.
-    ``categories``  etiquetes de l'eix X si les sèries no porten ``x``.
-    ``thresholds``  línies horitzontals de referència (``Threshold``).
-    ``curved``      línia suavitzada · ``fill`` àrea sota la línia.
-    ``show_points`` punts a cada dada (per defecte, només si n'hi ha pocs).
-    ``include_zero`` força que l'eix Y inclogui el 0.
+    ``series``      ``Series`` (with optional ``x``: numbers, dates or text), list of
+                    ``Series``, ``{"name": [values]}`` or list of numbers.
+    ``categories``  X axis labels if the series have no ``x``.
+    ``thresholds``  horizontal reference lines (``Threshold``).
+    ``curved``      smoothed line · ``fill`` area under the line.
+    ``show_points`` points on each data value (by default, only if there are few).
+    ``include_zero`` forces the Y axis to include 0.
 
-    Els valors ``None`` deixen un forat a la línia. Tocar la llegenda amaga/mostra sèries.
+    ``None`` values leave a gap in the line. Tapping the legend hides/shows series.
     """
     theme = resolve(theme, style)
     value_format = value_format or fmt.number()
@@ -84,13 +84,13 @@ def line_chart(
     thresholds = list(thresholds or [])
     mode = _x_mode(all_series, categories)
 
-    # --- X numèrica de cada sèrie, calculada una sola vegada -----------------
+    # --- numeric X of each series, computed only once -----------------------
     cat_index: dict[str, int] = {str(c): i for i, c in enumerate(categories or [])}
     xs: list[list[float]] = []
     for s in all_series:
         raw = s.x if s.x is not None else range(len(s.values))
         if len(raw) != len(s.values):
-            raise ValueError(f"La sèrie '{s.name}' té {len(s.values)} valors però {len(raw)} valors d'X.")
+            raise ValueError(f"Series '{s.name}' has {len(s.values)} values but {len(raw)} X values.")
         xs.append([_to_num(str(v) if mode == "category" and isinstance(v, str) else v, mode, cat_index)
                    for v in raw])
     cat_labels = list(cat_index)
@@ -116,7 +116,7 @@ def line_chart(
         y_hi = y_max if y_max is not None else y_hi
         y_ticks = nice_ticks(y_lo, y_hi)
 
-        # --- eix X segons el tipus de dada -----------------------------------
+        # --- X axis depending on the data type ------------------------------
         if mode == "category":
             n = len(cat_labels)
             k = every_nth(n)
@@ -138,7 +138,7 @@ def line_chart(
             pos, texts, min_x, max_x = xt, [f(t) for t in xt], xt[0], xt[-1]
             x_text = f
 
-        # --- línies (una per tram sense forats) ------------------------------
+        # --- lines (one per stretch without gaps) ---------------------------
         show_pts = show_points if show_points is not None else len(pts) <= 40
         lines = []
         for i in vis:

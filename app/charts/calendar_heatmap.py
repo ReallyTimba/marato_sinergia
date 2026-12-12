@@ -1,4 +1,4 @@
-"""Mapa de calor tipus calendari: una cel·la per dia, agrupades per setmanes."""
+"""Calendar heatmap: one cell per day, grouped by weeks."""
 from __future__ import annotations
 
 from typing import Mapping
@@ -12,8 +12,8 @@ from . import formatters as fmt
 from ._common import customized, framed, txt
 from .theme import ChartTheme, resolve
 
-MONTHS_CA = ("Gen", "Feb", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Oct", "Nov", "Des")
-WEEKDAYS_CA = ("Dl", "", "Dc", "", "Dv", "", "")   # dilluns a diumenge
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+WEEKDAYS = ("Mo", "", "We", "", "Fr", "", "")   # Monday to Sunday
 
 
 def calendar_heatmap(
@@ -25,8 +25,8 @@ def calendar_heatmap(
     vmin: float | None = None,
     vmax: float | None = None,
     value_format: Callable[[float], str] | None = None,
-    month_names: Sequence[str] = MONTHS_CA,
-    weekday_labels: Sequence[str] = WEEKDAYS_CA,
+    month_names: Sequence[str] = MONTHS,
+    weekday_labels: Sequence[str] = WEEKDAYS,
     cell: int | None = None,
     title: str | None = None,
     subtitle: str | None = None,
@@ -38,10 +38,10 @@ def calendar_heatmap(
     empty_text: str | None = None,
     on_select: Callable[[date, float | None], None] | None = None,
 ) -> ft.Control:
-    """``data`` és ``{date: valor}``. Com més alt el valor, més intens el ``color``.
-    Els dies sense dada es pinten en gris. ``vmin``/``vmax`` fixen l'escala
-    (per defecte, el mínim i màxim de les dades). Si hi ha més setmanes de les
-    que caben, es pot desplaçar en horitzontal."""
+    """``data`` is ``{date: value}``. The higher the value, the more intense the ``color``.
+    Days without data are painted grey. ``vmin``/``vmax`` set the scale
+    (by default, the minimum and maximum of the data). If there are more weeks
+    than fit, you can scroll horizontally."""
     theme = resolve(theme, style)
     value_format = value_format or fmt.number()
     color = color or theme.color(0)
@@ -57,13 +57,13 @@ def calendar_heatmap(
             t = 1.0 if hi == lo else min(max((v - lo) / (hi - lo), 0.0), 1.0)
             return ft.Colors.with_opacity(theme.heat_min_opacity + (1 - theme.heat_min_opacity) * t, color)
 
-        first = d0 - timedelta(days=d0.weekday())          # dilluns de la 1a setmana
+        first = d0 - timedelta(days=d0.weekday())          # Monday of the 1st week
         n_weeks = (d1 - first).days // 7 + 1
         gap = theme.cell_gap if theme.cell_gap is not None else max(2, cell // 6)
         columns = []
         for w in range(n_weeks):
             monday = first + timedelta(weeks=w)
-            # etiqueta de mes: a la setmana on cau l'1 del mes (i a la primera)
+            # month label: on the week containing the 1st of the month (and on the first one)
             new_month = [monday + timedelta(days=i) for i in range(7) if (monday + timedelta(days=i)).day == 1]
             name = month_names[new_month[0].month - 1] if new_month else (month_names[monday.month - 1] if w == 0 else "")
             cells = []

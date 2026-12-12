@@ -1,17 +1,17 @@
-"""Llibreria de gràfics reutilitzables per a Flet.
+"""Reusable charting library for Flet.
 
-Aquest paquet és genèric: no depèn de la resta de l'app (no coneix pacients,
-meteorologia ni costos). Qualsevol pantalla el fa servir així::
+This package is generic: it doesn't depend on the rest of the app (it knows nothing
+about patients, weather or costs). Any screen uses it like this::
 
     from app.charts import bar_chart, line_chart, pie_chart, Series
 
-    grafic = bar_chart(["Gen", "Feb", "Mar"], [Series("Cost", [120, 80, 150])],
-                       title="Cost mensual", card=True)
-    page.add(grafic)
+    chart = bar_chart(["Jan", "Feb", "Mar"], [Series("Cost", [120, 80, 150])],
+                      title="Monthly cost", card=True)
+    page.add(chart)
 
-Cada funció retorna un control de Flet llest per afegir a una pàgina.
-Les dades entren com a ``Series`` / ``Slice`` (o llistes, diccionaris i
-DataFrames) i el look ve del ``ChartTheme`` (canviable amb ``set_default_theme``).
+Each function returns a Flet control ready to be added to a page.
+Data goes in as ``Series`` / ``Slice`` (or lists, dictionaries and
+DataFrames) and the look comes from ``ChartTheme`` (changeable with ``set_default_theme``).
 """
 from . import formatters
 from .area import area_chart

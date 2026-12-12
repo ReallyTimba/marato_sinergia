@@ -1,4 +1,4 @@
-"""Línia de temps d'esdeveniments (puntuals i amb durada)."""
+"""Timeline of events (one-off and with a duration)."""
 from __future__ import annotations
 
 from typing import Mapping
@@ -34,9 +34,9 @@ def event_timeline(
     empty_text: str | None = None,
     on_select: Callable[[Event], None] | None = None,
 ) -> ft.Control:
-    """Una fila per esdeveniment, ordenades per data, sobre un eix temporal comú.
-    Si l'``Event`` té ``end`` es dibuixa com una barra amb el text a dins; si no,
-    com un punt amb el text al costat. S'adapta a l'amplada disponible."""
+    """One row per event, sorted by date, on a shared time axis.
+    If the ``Event`` has ``end`` it is drawn as a bar with the text inside; otherwise,
+    as a dot with the text beside it. It adapts to the available width."""
     theme = resolve(theme, style)
     row_height = row_height or theme.row_height
     evs = sorted(events, key=lambda e: _d(e.start))
@@ -60,7 +60,7 @@ def event_timeline(
                                  content=lab(on_color(color)))] + ([ft.Container(expand=c)] if c else [])
             else:
                 dot = ft.Container(width=12, height=12, border_radius=6, bgcolor=color)
-                if a / total > 0.65:   # a la dreta: el text va a l'esquerra del punt
+                if a / total > 0.65:   # on the right: the text goes to the left of the dot
                     parts = [ft.Container(expand=max(a, 1), alignment=ft.Alignment.CENTER_RIGHT,
                                           content=lab(theme.text_color, text_align=ft.TextAlign.RIGHT)),
                              dot, ft.Container(expand=max(total - a, 1))]

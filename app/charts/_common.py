@@ -1,4 +1,4 @@
-"""Peces internes compartides per tots els gràfics (no formen part de l'API pública)."""
+"""Internal pieces shared by all charts (not part of the public API)."""
 from __future__ import annotations
 
 import math
@@ -12,10 +12,10 @@ from .theme import ChartTheme
 
 
 # --------------------------------------------------------------------------- #
-# Càlcul d'eixos
+# Axis calculation
 # --------------------------------------------------------------------------- #
 def nice_ticks(lo: float, hi: float, target: int = 5) -> list[float]:
-    """Marques "rodones" que cobreixen [lo, hi] (p. ex. 0, 10, 20, 30)."""
+    """"Round" ticks covering [lo, hi] (e.g. 0, 10, 20, 30)."""
     if hi < lo:
         lo, hi = hi, lo
     if hi == lo:
@@ -30,15 +30,15 @@ def nice_ticks(lo: float, hi: float, target: int = 5) -> list[float]:
 
 
 def every_nth(n_items: int, max_labels: int = 7) -> int:
-    """Cada quantes etiquetes en mostrem una perquè no se solapin."""
+    """Show one label out of every how many, so that they don't overlap."""
     return max(1, math.ceil(n_items / max_labels))
 
 
 # --------------------------------------------------------------------------- #
-# Textos i colors
+# Texts and colors
 # --------------------------------------------------------------------------- #
 def on_color(bg: str) -> str:
-    """Negre o blanc segons el color de fons (només si és hexadecimal)."""
+    """Black or white depending on the background color (hexadecimal only)."""
     if isinstance(bg, str) and bg.startswith("#") and len(bg) == 7:
         r, g, b = (int(bg[i:i + 2], 16) for i in (1, 3, 5))
         return "#000000" if 0.299 * r + 0.587 * g + 0.114 * b > 160 else "#FFFFFF"
@@ -46,33 +46,33 @@ def on_color(bg: str) -> str:
 
 
 def txt(theme: ChartTheme, text: str, **kw) -> ft.Text:
-    """``ft.Text`` amb la tipografia del tema."""
+    """``ft.Text`` with the theme's typography."""
     if theme.font_family:
         kw.setdefault("font_family", theme.font_family)
     return ft.Text(text, **kw)
 
 
 def label(text: str, theme: ChartTheme, **kw) -> ft.Text:
-    """Text petit i atenuat (etiquetes d'eixos)."""
+    """Small, muted text (axis labels)."""
     kw.setdefault("size", theme.label_size)
     kw.setdefault("color", theme.muted_color)
     return txt(theme, text, **kw)
 
 
 def tip(kind: type, text: str, theme: ChartTheme):
-    """Tooltip amb text estilitzat. ``kind`` és la classe de tooltip del gràfic."""
+    """Tooltip with styled text. ``kind`` is the chart's tooltip class."""
     return kind(text=text, text_style=ft.TextStyle(
         size=theme.label_size + 1, color=theme.tooltip_text_color, font_family=theme.font_family))
 
 
 def tooltip_kwargs(theme: ChartTheme) -> dict[str, Any]:
-    """Estil del globus de tooltip (només el que s'ha definit)."""
+    """Tooltip bubble style (only what has been defined)."""
     kw = dict(bgcolor=theme.tooltip_bgcolor, border_radius=theme.tooltip_radius, padding=theme.tooltip_padding)
     return {k: v for k, v in kw.items() if v is not None}
 
 
 # --------------------------------------------------------------------------- #
-# Eixos, quadrícula i acabats dels gràfics cartesians
+# Axes, grid and finishing of cartesian charts
 # --------------------------------------------------------------------------- #
 def value_axis(ticks: list[float], fmt: Callable[[float], str], theme: ChartTheme,
                title: str | None = None) -> fch.ChartAxis:
@@ -108,7 +108,7 @@ def axis_border(theme: ChartTheme) -> ft.Border | None:
 
 
 def finish(chart: Any, theme: ChartTheme, height: int | None, width: int | None) -> Any:
-    """Mida, fons, marges i animació comuns als gràfics cartesians."""
+    """Size, background, margins and animation shared by cartesian charts."""
     chart.height = height or theme.height
     if width:
         chart.width = width
@@ -124,7 +124,7 @@ def finish(chart: Any, theme: ChartTheme, height: int | None, width: int | None)
 
 
 def customized(control: Any, customize: Callable[[Any], Any] | None) -> Any:
-    """Aplica el ``customize`` de l'usuari (pot modificar el control o retornar-ne un de nou)."""
+    """Apply the user's ``customize`` (it may modify the control or return a new one)."""
     if customize is None:
         return control
     result = customize(control)
@@ -132,15 +132,15 @@ def customized(control: Any, customize: Callable[[Any], Any] | None) -> Any:
 
 
 # --------------------------------------------------------------------------- #
-# Marc comú: títol, subtítol, gràfic, llegenda, estat buit, targeta
+# Common frame: title, subtitle, chart, legend, empty state, card
 # --------------------------------------------------------------------------- #
 @dataclass
 class LegendItem:
     key: str
     text: str
     color: str
-    toggleable: bool = True   # es pot amagar/mostrar tocant-lo
-    dashed: bool = False      # marcador de línia en lloc de cercle
+    toggleable: bool = True   # can be hidden/shown by tapping it
+    dashed: bool = False      # line marker instead of a circle
 
 
 def _marker(it: LegendItem, theme: ChartTheme) -> ft.Container:
@@ -165,10 +165,10 @@ def framed(
     empty_text: str | None = None,
     empty_height: int | None = None,
 ) -> ft.Control:
-    """Munta el gràfic amb títol, llegenda interactiva i estat buit.
+    """Assemble the chart with title, interactive legend and empty state.
 
-    ``render(hidden)`` retorna el gràfic sense les sèries amb ``key`` a ``hidden``;
-    es torna a cridar cada cop que l'usuari amaga o mostra una sèrie.
+    ``render(hidden)`` returns the chart without the series whose ``key`` is in ``hidden``;
+    it is called again every time the user hides or shows a series.
     """
     card = theme.card if card is None else card
     hidden: set[str] = set()
@@ -201,7 +201,7 @@ def framed(
             w.opacity = 0.4 if k in hidden else 1.0
         try:
             column.update()
-        except RuntimeError:  # encara no està afegit a la pàgina
+        except RuntimeError:  # not added to the page yet
             pass
 
     def toggle(key: str) -> None:
@@ -209,7 +209,7 @@ def framed(
             hidden.discard(key)
         else:
             if len([i for i in items if i.toggleable and i.key not in hidden]) <= 1:
-                return   # sempre n'ha de quedar una de visible
+                return   # one must always stay visible
             hidden.add(key)
         refresh()
 
@@ -236,7 +236,7 @@ def framed(
 
 
 def _wrap(content: ft.Control, card: bool, theme: ChartTheme) -> ft.Control:
-    """Targeta opcional, totalment configurable des del tema."""
+    """Optional card, fully configurable from the theme."""
     if not card:
         return content
     border = (ft.Border.all(theme.card_border_width, theme.card_border_color or ft.Colors.OUTLINE_VARIANT)
