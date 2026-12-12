@@ -15,11 +15,15 @@
 - Weather is not written: the app downloads the real weather of the user's city when it starts.
 - Refuses to touch a database that already has a daily log, unless --replace (which first deletes the
   personal data, like the button in Settings).
+- The health data is encrypted: the script uses the development key file next to the database
+  (app/encryption.py). If the app already encrypted that database with its secure-storage key, the script
+  refuses unless --replace; the app then picks the script's key up at its next start.
 """
 import argparse
 import datetime
 import math
 
+from app import encryption
 from app.db_manager import Database
 from ml.daily import config as C
 
@@ -33,10 +37,12 @@ def main():
     args = ap.parse_args()
 
     Database.initialize()
+    try:
+        encryption.use_key_file(reset_personal_data=args.replace)
+    except RuntimeError as error:
+        raise SystemExit(f'{error}\nUse --replace to overwrite it.')
     if Database.get_rows('daily_log') and not args.replace:
         raise SystemExit(f'{Database.DB_FILE} already has a daily log: use --replace to overwrite it.')
-    if args.replace:
-        Database.delete_personal_data()
 
     from app.prediction import service     # after initialize(): the service reads the same database
 

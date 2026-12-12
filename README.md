@@ -35,7 +35,7 @@ What it does **not** do: diagnose, or predict a real relapse. A new or worse sym
 | Settings: consents, delete my data, units, language | done |
 | Hidden cost (expenses and aids, waiting days) | database ready, screen to do |
 | Professional mode (same data, clinical detail) | to do |
-| Encryption of the local database | to do (SQLite is plain text today) |
+| Encryption of the health data on the device (AES-256-GCM, key in the secure storage) | done |
 
 ## How the prediction works
 
@@ -61,9 +61,17 @@ healthy controls, about two weeks each). Full analysis and results: [`ml/README.
 
 - All the patient's data stays **on the device** (local SQLite). Nothing is sent anywhere, except the city's
   coordinates to Open-Meteo to get the weather, and only with the `weather_location` consent.
+- **Health data is encrypted at rest** (`app/encryption.py`): every value of the daily log, predictions,
+  weather, expenses, aids and EQ-5D is stored with AES-256-GCM (a modified value is detected, never read).
+  The key is created on the first launch and kept in the phone's secure storage (Android Keystore, iOS
+  Keychain), never in the database: a copied database file shows on which days there is a record, not what
+  it says. Settings (language, city) and the consent history stay readable: they are not health data and
+  are needed before the key is read.
+- If the key is lost (e.g. a phone restored from a backup that brings the file back but not the key), the
+  unreadable records are kept aside in a copy and the app starts fresh, with a message; it never guesses.
 - Consent is explicit and granular, research use is separate, and every answer is kept with its date.
-- "Delete my data" in Settings erases the daily log, the predictions, the weather, the expenses and the aids.
-- **To do:** the database is not encrypted yet (proposal: `cryptography` + `flet-secure-storage`).
+- "Delete my data" in Settings erases the daily log, the predictions, the weather, the expenses, the aids and
+  the EQ-5D answers.
 
 ## Run
 
@@ -76,6 +84,8 @@ flet run --android                 # on your phone (Flet app, same Wi-Fi)
 ```
 
 Everyone should use the same Flet version (`flet==1.1.4`, pinned): Flet's API changes a lot between versions.
+On Linux the encryption key goes to the desktop keyring (libsecret + gnome-keyring or KWallet); without one,
+the app keeps it in `data/.db_key` for development and logs a warning.
 
 **See it with data.** A new install has no history, so the prediction appears after the first daily log.
 To try it at once, fill the local database with 30 days of a fictitious patient:
@@ -94,6 +104,7 @@ main.py                 App class: screens flow, navigation, background weather,
 app/
   config.py             app name, version, colours, DB path, consent purposes, patient day start
   db_manager.py         Database (SQLite): settings row + data tables (log, weather, predictions, expenses, aids, consents)
+  encryption.py         AES-256-GCM for the health tables; key in the secure storage (load_key / use_key_file)
   weather.py            Open-Meteo, no API key: search_city() and the daily weather for the model
   translations.py       t('key', lang): ca / es / en
   evolution.py          data of the Progress tab: history, forecasts shown (predictions table), summary
@@ -152,6 +163,14 @@ Database.get_rows('aids', date_column='applied_on')
 ```
 Dates are `'YYYY-MM-DD'` strings. `daily_weather` is always metric (°C, hPa), whatever units the UI shows.
 A skipped answer is stored as `NULL`, never `0`.
+
+**Encryption.** The tables in `Database.PERSONAL_TABLES` are health data: the helpers above encrypt every value
+on write and decrypt on read, except `Database.PLAIN_COLUMNS` (keys and dates, which SQL sorts and filters by).
+So: always use the helpers for those tables (never raw SQL), and add any new table with patient data to
+`PERSONAL_TABLES` (it is then encrypted and erased by "delete my data"). Values come back with their type
+(int, float, text). Without the key the helpers raise instead of writing plain text: the app loads it in
+`main()` (`encryption.load_key()`), scripts and tests call `encryption.use_key_file()`. Checks:
+`python -m app.encryption_tests`.
 
 **Update the fatigue prediction.** `self.app.refresh_prediction()` recomputes the home card from the local
 data in a few milliseconds, off the UI thread. It runs on start, after the weather download, when coming

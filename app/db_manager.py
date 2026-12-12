@@ -18,8 +18,10 @@ class Database:
     `initialize()` creates missing tables and adds missing columns to existing
     databases automatically, so nobody on the team has to delete their data.db1.
 
-    PRIVACY: daily_log, predictions, expenses and aids are health data (GDPR special category).
-    SQLite does not encrypt anything: encryption is still TODO (see CLAUDE.md, 8.7).
+    PRIVACY: the personal tables (daily_log, predictions, daily_weather, expenses, aids, eq5d_log) are health
+    data (GDPR special category). Their values are stored encrypted (AES-256-GCM, app/encryption.py) by the
+    helpers below: save_day / save_days / add / update encrypt, get_day / get_rows decrypt. Use them, never
+    raw SQL, for those tables. Without the key (encryption.load_key() / use_key_file()) they raise.
     """
     DB_FILE = DB_FILE
 
@@ -33,6 +35,8 @@ class Database:
         'lang': "TEXT DEFAULT 'ca'",
         'lang_selected': 'INTEGER DEFAULT 0',
         'disease_type': "TEXT DEFAULT 'em'",  # 'em' | 'ela'
+        'key_check': 'BLOB',                  # "ok" encrypted with the database key: tells if a key fits
+        'db_id': 'TEXT',                      # random id of this database: names its key in the secure storage
     }
 
     # Data tables. The first column is the key:
@@ -140,6 +144,11 @@ class Database:
         },
     }
 
+    # Encryption (app/encryption.py): every value of the personal tables is stored encrypted, except these
+    # columns, which SQL sorts and filters by (dates and keys only: when, never what).
+    PLAIN_COLUMNS = ('id', 'date', 'applied_on', 'created_at', 'updated_at')
+    _cipher = None
+
     # Tables with the patient's own data: emptied by delete_personal_data().
     PERSONAL_TABLES = ('daily_log', 'daily_weather', 'predictions', 'expenses', 'aids', 'eq5d_log')
 
@@ -242,6 +251,7 @@ class Database:
             values.setdefault('created_at', _now())
         if 'updated_at' in cols:
             values['updated_at'] = _now()
+        values = cls._seal(table, values)
         names = ['date', *values]
         # on conflict keep created_at from the first save
         updates = ', '.join(f"{k} = excluded.{k}" for k in values if k != 'created_at') or 'date = date'
@@ -253,10 +263,12 @@ class Database:
     def get_day(cls, table, date):
         """Row of one day as a dict, or None."""
         cls._check(table)
+        if table in cls.PERSONAL_TABLES:
+            cls._require_cipher(table)
         db = cls.connect()
         row = db.execute(f"SELECT * FROM {table} WHERE date = ?", (str(date),)).fetchone()
         db.close()
-        return dict(row) if row else None
+        return cls._open(table, dict(row)) if row else None
 
     @classmethod
     def add(cls, table, **values):
@@ -265,6 +277,7 @@ class Database:
         cls._check(table, values)
         if 'created_at' in cls.TABLES[table]:
             values.setdefault('created_at', _now())
+        values = cls._seal(table, values)
         db = cls.connect()
         cur = db.execute(
             f"INSERT INTO {table} ({', '.join(values)}) VALUES ({', '.join('?' * len(values))})",
@@ -281,6 +294,7 @@ class Database:
         cls._check(table, values)
         if 'updated_at' in cls.TABLES[table]:
             values.setdefault('updated_at', _now())
+        values = cls._seal(table, values)
         db = cls.connect()
         db.execute(f"UPDATE {table} SET {', '.join(f'{k} = ?' for k in values)} WHERE id = ?",
                    (*values.values(), row_id))
@@ -305,6 +319,8 @@ class Database:
         if date_column == 'id' and (start or end):
             raise ValueError(f"'{table}' has no 'date' column: pass date_column=...")
         cls._check(table, [date_column])
+        if table in cls.PERSONAL_TABLES:
+            cls._require_cipher(table)
         where, params = [], []
         if start:
             where.append(f"{date_column} >= ?"); params.append(str(start))
@@ -314,7 +330,69 @@ class Database:
         db = cls.connect()
         rows = [dict(r) for r in db.execute(sql, params)]
         db.close()
-        return rows
+        return [cls._open(table, r) for r in rows] if table in cls.PERSONAL_TABLES else rows
+
+    # --- encryption (app/encryption.py) ---
+
+    @classmethod
+    def set_cipher(cls, cipher):
+        """Key for the personal tables (encryption.load_key() in the app, use_key_file() in scripts)."""
+        cls._cipher = cipher
+
+    @classmethod
+    def _require_cipher(cls, table):
+        if cls._cipher is None:
+            raise RuntimeError(f"'{table}' holds health data and the encryption key is not loaded: "
+                               'encryption.load_key() (app) or encryption.use_key_file() (scripts) first.')
+        return cls._cipher
+
+    @classmethod
+    def _seal(cls, table, values):
+        """Encrypt the values of a personal table (except PLAIN_COLUMNS and NULLs)."""
+        if table not in cls.PERSONAL_TABLES:
+            return values
+        cipher = cls._require_cipher(table)
+        return {k: v if v is None or k in cls.PLAIN_COLUMNS else cipher.encrypt(v, f'{table}.{k}')
+                for k, v in values.items()}
+
+    @classmethod
+    def _open(cls, table, row):
+        """Decrypt one row of a personal table."""
+        if table not in cls.PERSONAL_TABLES:
+            return row
+        cipher = cls._require_cipher(table)
+        return {k: v if v is None or k in cls.PLAIN_COLUMNS else cipher.decrypt(v, f'{table}.{k}')
+                for k, v in row.items()}
+
+    @classmethod
+    def has_personal_data(cls):
+        db = cls.connect()
+        try:
+            return any(db.execute(f"SELECT 1 FROM {t} LIMIT 1").fetchone() for t in cls.PERSONAL_TABLES)
+        finally:
+            db.close()
+
+    @classmethod
+    def encrypt_existing(cls):
+        """Encrypt, in place and once, the values written before encryption existed. Returns how many."""
+        cipher = cls._require_cipher('personal tables')
+        db = cls.connect()
+        changed = 0
+        try:
+            for table in cls.PERSONAL_TABLES:
+                for row in db.execute(f"SELECT rowid AS _rowid_, * FROM {table}").fetchall():
+                    row = dict(row)
+                    rowid = row.pop('_rowid_')
+                    todo = {k: cipher.encrypt(v, f'{table}.{k}') for k, v in row.items()
+                            if v is not None and k not in cls.PLAIN_COLUMNS and not cipher.is_sealed(v)}
+                    if todo:
+                        db.execute(f"UPDATE {table} SET {', '.join(f'{k} = ?' for k in todo)} WHERE rowid = ?",
+                                   (*todo.values(), rowid))
+                        changed += len(todo)
+            db.commit()
+        finally:
+            db.close()
+        return changed
 
     # --- consents (see CONSENT_PURPOSES in config.py) ---
 
