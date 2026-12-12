@@ -1,6 +1,6 @@
 import flet as ft
 
-from app.config import ACCENT, APP_VERSION, GRADIENT_COLORS, ICON_COLOR
+from app.config import ACCENT, APP_VERSION, CONSENT_PURPOSES, GRADIENT_COLORS, ICON_COLOR
 from app.db_manager import Database
 from app.translations import t
 from app.ui.city_search import CitySearch
@@ -217,6 +217,41 @@ class UIBuilder:
         )
 
         ls = LanguageSelector(self.app)
+        self.consent_switches = {}
+        current_consents = Database.get_consents()
+
+        consent_controls = []
+        for purpose, required in CONSENT_PURPOSES.items():
+            switch = ft.CupertinoSwitch(
+                value=current_consents.get(purpose, False),
+                active_track_color=ft.Colors.GREEN_600,
+                disabled=required,
+                on_change=None if required else (lambda e, p=purpose: self.app.change_consent(p, e.control.value)),
+            )
+            self.consent_switches[purpose] = switch
+            label = t(f'consent_{purpose}', lang)
+            if required:
+                label = f"{label} ({t('consent_required', lang)})"
+            consent_controls.append(
+                ft.Container(
+                    ft.Column(
+                        [
+                            ft.Row(
+                                [
+                                    ft.Text(label, size=14, weight=ft.FontWeight.W_500,
+                                            color=ft.Colors.WHITE, expand=True),
+                                    switch,
+                                ],
+                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            ),
+                            ft.Text(t(f'consent_{purpose}_info', lang), size=12, color=ft.Colors.WHITE_70),
+                        ],
+                        spacing=2,
+                    ),
+                    width=CONTROL_WIDTH,
+                )
+            )
 
         self.settings_page = ft.Container(
             content=ft.Column(
@@ -233,6 +268,22 @@ class UIBuilder:
                                       style=ft.ButtonStyle(color=ft.Colors.WHITE, side=ft.BorderSide(1, ft.Colors.WHITE_54),
                                                            shape=ft.RoundedRectangleBorder(radius=10)),
                                       on_click=lambda e: self.app.reset_city(e)),
+                    ft.Divider(height=30, color=ft.Colors.WHITE_54),
+                    ft.Container(ft.Text(t('privacy_settings', lang), size=16, weight=ft.FontWeight.W_500),
+                                 width=CONTROL_WIDTH),
+                    ft.Column(consent_controls, spacing=12, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                    ft.Container(height=10),
+                    ft.OutlinedButton(
+                        t('delete_personal_data', lang),
+                        icon=ft.Icons.DELETE_OUTLINE,
+                        width=CONTROL_WIDTH,
+                        style=ft.ButtonStyle(
+                            color=ft.Colors.RED_200,
+                            side=ft.BorderSide(1, ft.Colors.RED_200),
+                            shape=ft.RoundedRectangleBorder(radius=10),
+                        ),
+                        on_click=lambda e: self.app.confirm_delete_personal_data(e),
+                    ),
                     ft.Divider(height=30, color=ft.Colors.TRANSPARENT),
                     ft.Text(f'version: {APP_VERSION}', size=12, color=ft.Colors.WHITE_60),
                     # Open-Meteo data is CC BY 4.0: the source must be cited in the app
@@ -240,12 +291,19 @@ class UIBuilder:
                             text_align=ft.TextAlign.CENTER),
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                scroll=ft.ScrollMode.AUTO,
             ),
             margin=ft.Margin(left=20, right=20, top=40, bottom=20),
             border_radius=20,
             padding=20,
             gradient=self.widget_color,
+            expand=True,
         )
+
+    def refresh_consents(self):
+        consents = Database.get_consents()
+        for purpose, switch in self.consent_switches.items():
+            switch.value = consents.get(purpose, False)
 
     # ---------------------------------------------------------------- navigation
 
