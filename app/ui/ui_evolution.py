@@ -391,7 +391,8 @@ class EvolutionPage:
 
         return [self._card(self._tr('fatigue_card'), fatigue), self._card(self._tr('daily'), daily),
                 self._card(self._tr('summary'), habits), self._card(self._tr('symptoms_card'), symptoms),
-                *self._long_cards(rows if is_demo else evolution.load_history(evolution.LONG_DAYS)[0], is_demo, cut),
+                # the whole history (the example patient's two years too), not just the period on screen
+                *self._long_cards(evolution.load_history(evolution.LONG_DAYS)[0], is_demo, cut),
                 self._patterns_card(rows), self._notes_card(period)]
 
     # ---------------------------------------------------------------- data -> controls
