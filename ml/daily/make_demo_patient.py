@@ -1,22 +1,24 @@
-"""Write app/demo/demo_patient.json: the fictitious patient the Progress tab shows until the user has data.
+"""Write app/demo/demo_patient.json: the fictitious example patient (presentation mode, empty Progress tab).
 
     ml/.venv/bin/python -m ml.daily.make_demo_patient
 
-30 days, so every range of the tab (7 / 14 / 30 days) is full. Not a real person: generated with the
-day-to-day statistics of the wristband study (ml/reports/daily_analysis.md) and a simple story, so the
-screen shows what it is for:
+Two years of daily records, so every card has something to show, the long-term ones included (months,
+3-month trend, seasons with two years behind each, heat). Not a real person: generated with the day-to-day
+statistics of the wristband study (ml/reports/daily_analysis.md) and a simple story:
   - usual level ~4.5 on the 1-10 scale, day-to-day sd ~1 point, a little persistence from one day to
-    the next (no weekday effect: the screen puts the last day on today, whatever weekday it is);
-  - a harder week in the middle (+1.5 points: e.g. a bad week, heat, an infection), then recovery,
-    so the trend, the highest day and the forecast line have something to show;
-  - sleep ~8 h (shorter on harder days), steps ~5000 (fewer on harder days);
-  - the rest of the daily log, from a second random stream (so fatigue and sleep above never change):
-    stress, activity 0-3, sleep quality 1-5, a few symptoms in the harder week (never over 24 h) and two
-    notes in ca / es / en;
+    the next. Stored as 'level', WITHOUT the season: app/demo_mode.py adds the season by the real calendar
+    month when it puts the last day on today (summer harder: heat, Uhthoff phenomenon), so the summer peak
+    always falls in summer whatever the day of the presentation;
+  - a relapse about 10 months before the last day (three weeks harder, new symptoms lasting more than 24 h,
+    a note about calling the clinical team) and a harder week in the last month, then recovery;
+  - ~8 % of the days without a record (never in the last month), as a real diary;
+  - sleep ~8 h, steps ~5000, stress, activity 0-3, sleep quality 1-5, symptoms on the harder days, notes in
+    ca / es / en;
   - a hidden-cost story for the Support tab: weekly physiotherapy and transport, a home adaptation, family
-    care hours, a dependency aid still pending and a granted disability certificate, two EQ-5D check-ins.
-Dates are offsets from the last day ('day' 0..29 for the log, negative days before the last one for the rest):
-app/demo_mode.py puts the last day on today. Deterministic (fixed seeds): running it again gives the same file.
+    care hours, a dependency aid still pending, a granted disability certificate, an EQ-5D check-in every
+    three months.
+'day' runs 0..DAYS-1 (the last one is today in the app); the hidden-cost dates are negative offsets from the
+last day. Deterministic (fixed seeds): running it again gives the same file.
 """
 import json
 import os
@@ -25,90 +27,117 @@ import random
 from ml.daily import config as C
 
 OUT = os.path.join(C.ROOT, 'app', 'demo', 'demo_patient.json')
-DAYS = 30
+DAYS = 730
 SEED = 7
 USUAL = 4.5
 DAY_SD = 0.9
 PERSISTENCE = 0.25
-HARD_WEEK = range(15, 22)       # days of the harder week
+HARD_WEEK = range(DAYS - 15, DAYS - 8)     # a harder week in the last month, then recovery
 HARD_EXTRA = 1.5
+RELAPSE = range(DAYS - 305, DAYS - 284)   # three weeks, about ten months ago
+RELAPSE_EXTRA = 1.8
+SKIP_RATE = 0.08
+KEEP_LAST = 30                            # the last month has every day
+
+
+def _note(ca, es, en):
+    return {'ca': ca, 'es': es, 'en': en}
 
 
 def main():
-    rnd = random.Random(SEED)
+    rnd = random.Random(SEED)              # fatigue, sleep, steps
+    extra = random.Random(SEED + 1)        # the rest of the daily log
+    skip = random.Random(SEED + 2)         # missing days
     days, prev_dev = [], 0.0
     for d in range(DAYS):
-        hard = HARD_EXTRA if d in HARD_WEEK else 0.0
-        if d == HARD_WEEK.stop:                      # recovery is gradual
-            hard = HARD_EXTRA / 2
+        hard = HARD_EXTRA if d in HARD_WEEK else HARD_EXTRA / 2 if d == HARD_WEEK.stop else 0.0
+        relapse = RELAPSE_EXTRA if d in RELAPSE else 0.0
         dev = PERSISTENCE * prev_dev + rnd.gauss(0, DAY_SD)
         prev_dev = dev
-        level = USUAL + hard + dev
-        fatigue = int(min(10, max(1, round(level))))
-        sleep = round(min(11, max(5, rnd.gauss(8.0, 0.8) - 0.4 * hard)) * 2) / 2
-        steps = int(max(300, rnd.gauss(5200, 1500) - 1200 * hard))
-        days.append({'day': d, 'fatigue': fatigue, 'sleep_hours': None if d == 3 else sleep, 'steps': steps})
-
-    extra = random.Random(SEED + 1)                  # second stream: the values above stay the same
-    for day in days:
-        d = day['day']
-        hard = 1.0 if d in HARD_WEEK else 0.5 if d == HARD_WEEK.stop else 0.0
-        day['stress'] = int(min(10, max(0, round(extra.gauss(3 + 3 * hard, 1.3)))))
-        day['activity'] = int(min(3, max(0, round(extra.gauss(1.6 - 1.0 * hard, 0.6)))))
-        day['sleep_quality'] = int(min(5, max(1, round(extra.gauss(3.6 - 1.2 * hard, 0.6)))))
-        if hard and extra.random() < 0.6:
+        load = hard + relapse
+        day = {
+            'day': d,
+            'level': round(USUAL + load + dev, 2),
+            'sleep_hours': round(min(11, max(5, rnd.gauss(8.0, 0.8) - 0.3 * load)) * 2) / 2,
+            'steps': int(max(300, rnd.gauss(5200, 1500) - 1000 * load)),
+        }
+        strain = min(1.0, load / HARD_EXTRA)
+        day['stress'] = int(min(10, max(0, round(extra.gauss(3 + 3 * strain, 1.3)))))
+        day['activity'] = int(min(3, max(0, round(extra.gauss(1.6 - 1.0 * strain, 0.6)))))
+        day['sleep_quality'] = int(min(5, max(1, round(extra.gauss(3.6 - 1.2 * strain, 0.6)))))
+        if relapse:
+            day['symptoms'] = extra.choice(['vision', 'walking', 'vision,walking', 'numbness,walking'])
+            day['symptoms_over_24h'] = 1 if d - RELAPSE.start < 4 else 0
+        elif hard and extra.random() < 0.6:
             day['symptoms'] = extra.choice(['numbness', 'cognition', 'numbness,cognition', 'balance'])
             day['symptoms_over_24h'] = 0
+        elif extra.random() < 0.06:
+            day['symptoms'] = extra.choice(['numbness', 'pain', 'spasticity', 'bladder'])
         else:
             day['symptoms'] = 'none'
-    days[HARD_WEEK.start]['note'] = {'ca': 'Setmana dura a la feina, poc descans.',
-                                     'es': 'Semana dura en el trabajo, poco descanso.',
-                                     'en': 'Hard week at work, little rest.'}
-    days[HARD_WEEK.stop + 2]['note'] = {'ca': 'Sessió de fisio i passeig curt: millor.',
-                                        'es': 'Sesión de fisio y paseo corto: mejor.',
-                                        'en': 'Physio session and a short walk: better.'}
+        if d < DAYS - KEEP_LAST and d not in RELAPSE and skip.random() < SKIP_RATE:
+            day['skip'] = True             # no record that day
+        days.append(day)
 
+    notes = {
+        RELAPSE.start: _note('Visió borrosa i em costa caminar des d\'ahir. He trucat a l\'equip clínic.',
+                             'Visión borrosa y me cuesta caminar desde ayer. He llamado al equipo clínico.',
+                             'Blurred vision and walking is hard since yesterday. I called the clinical team.'),
+        RELAPSE.start + 6: _note('Tractament de corticoides, repòs a casa.', 'Tratamiento con corticoides, reposo en casa.',
+                                 'Steroid treatment, resting at home.'),
+        RELAPSE.stop + 10: _note('Gairebé com abans del brot.', 'Casi como antes del brote.',
+                                 'Almost as before the relapse.'),
+        DAYS - 380: _note('Onada de calor: no he sortit de casa.', 'Ola de calor: no he salido de casa.',
+                          'Heat wave: I did not go out.'),
+        HARD_WEEK.start: _note('Setmana dura a la feina, poc descans.', 'Semana dura en el trabajo, poco descanso.',
+                               'Hard week at work, little rest.'),
+        HARD_WEEK.stop + 2: _note('Sessió de fisio i passeig curt: millor.', 'Sesión de fisio y paseo corto: mejor.',
+                                  'Physio session and a short walk: better.'),
+    }
+    for d, note in notes.items():
+        days[d]['note'] = note
+        days[d].pop('skip', None)
+
+    eq5d = [(-720, (1, 1, 1, 2, 1)), (-630, (1, 1, 2, 2, 1)), (-540, (1, 1, 2, 2, 2)), (-450, (1, 1, 1, 2, 1)),
+            (-300, (2, 2, 3, 2, 3)), (-270, (2, 1, 3, 2, 2)), (-180, (1, 1, 2, 2, 1)), (-90, (2, 1, 2, 2, 1)),
+            (-1, (2, 1, 3, 2, 2))]
+    dims = ('mobility', 'self_care', 'usual_activities', 'pain', 'anxiety')
     costs = {
         'expenses': (
             [{'day': -d, 'category': 'therapy', 'amount': 45.0,
-              'description': {'ca': 'Fisioteràpia', 'es': 'Fisioterapia', 'en': 'Physiotherapy'}} for d in (27, 20, 13, 6)]
+              'description': _note('Fisioteràpia', 'Fisioterapia', 'Physiotherapy')} for d in (27, 20, 13, 6)]
             + [{'day': -d, 'category': 'transport', 'amount': 8.4,
-                'description': {'ca': 'Taxi a la fisio', 'es': 'Taxi a la fisio', 'en': 'Taxi to physio'}}
-               for d in (27, 20, 13, 6)]
+                'description': _note('Taxi a la fisio', 'Taxi a la fisio', 'Taxi to physio')} for d in (27, 20, 13, 6)]
             + [{'day': -18, 'category': 'adaptation', 'amount': 185.0,
-                'description': {'ca': 'Barres al bany', 'es': 'Barras en el baño', 'en': 'Bathroom grab bars'}},
+                'description': _note('Barres al bany', 'Barras en el baño', 'Bathroom grab bars')},
                {'day': -10, 'category': 'other', 'amount': 12.3,
-                'description': {'ca': 'Copagament de medicació', 'es': 'Copago de medicación',
-                                'en': 'Medication co-payment'}}]
+                'description': _note('Copagament de medicació', 'Copago de medicación', 'Medication co-payment')}]
             + [{'day': -d, 'category': 'care', 'amount': 0.0, 'hours': h,
-                'description': {'ca': 'Ajuda de la família', 'es': 'Ayuda de la familia', 'en': 'Help from family'}}
+                'description': _note('Ajuda de la família', 'Ayuda de la familia', 'Help from family')}
                for d, h in ((26, 6.0), (19, 8.0), (12, 10.0), (5, 6.0))]
         ),
         'aids': [
             {'type': 'dependency', 'applied_day': -95, 'status': 'pending',
-             'name': {'ca': 'Grau de dependència', 'es': 'Grado de dependencia', 'en': 'Dependency grade'}},
+             'name': _note('Grau de dependència', 'Grado de dependencia', 'Dependency grade')},
             {'type': 'disability', 'applied_day': -240, 'resolved_day': -40, 'status': 'granted',
-             'name': {'ca': 'Certificat de discapacitat', 'es': 'Certificado de discapacidad',
-                      'en': 'Disability certificate'}},
+             'name': _note('Certificat de discapacitat', 'Certificado de discapacidad', 'Disability certificate')},
         ],
-        'eq5d': [
-            {'day': -60, 'scores': {'mobility': 1, 'self_care': 1, 'usual_activities': 2, 'pain': 2, 'anxiety': 1}},
-            {'day': -1, 'scores': {'mobility': 2, 'self_care': 1, 'usual_activities': 3, 'pain': 2, 'anxiety': 2}},
-        ],
+        'eq5d': [{'day': d, 'scores': dict(zip(dims, s))} for d, s in eq5d],
     }
     data = {
-        'description': ('Fictitious patient (not a real person), generated by ml/daily/make_demo_patient.py with '
-                        'the day-to-day statistics of the wristband study: usual level ~4.5, day-to-day sd ~1, '
-                        'a harder week in the middle and recovery. Shown on the Progress tab until the user '
-                        'has logged a fatigue value.'),
+        'description': ('Fictitious patient (not a real person), generated by ml/daily/make_demo_patient.py: two years '
+                        'of daily log with the day-to-day statistics of the wristband study, a relapse ten months '
+                        'ago and a harder week in the last month. "level" is the fatigue before the season, which '
+                        'app/demo_mode.py adds by the real calendar month.'),
         'days': days,
         'costs': costs,
     }
-    with open(OUT, 'w', encoding='utf-8') as f:
-        json.dump(data, f, indent=1)
-        f.write('\n')
-    print(f'{DAYS} days -> {OUT}')
-    print('fatigue:', ' '.join(str(x['fatigue']) for x in days))
+    with open(OUT, 'w', encoding='utf-8') as f:     # one day per line: readable, and a small diff
+        f.write('{\n "description": ' + json.dumps(data['description']) + ',\n "days": [\n')
+        f.write(',\n'.join('  ' + json.dumps(d, ensure_ascii=False) for d in days))
+        f.write('\n ],\n "costs": ' + json.dumps(costs, ensure_ascii=False, indent=1).replace('\n', '\n ') + '\n}\n')
+    logged = sum(not d.get('skip') for d in days)
+    print(f'{DAYS} days ({logged} with a record) -> {OUT}')
 
 
 if __name__ == '__main__':

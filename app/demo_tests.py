@@ -46,18 +46,25 @@ def main():
     check('demo active, on its own database file', demo_mode.active() and Database.DB_FILE == demo_mode.DEMO_DB_FILE)
     check('with its own key (not the real one)', Database.get_cipher() is not real_cipher)
     log = Database.get_rows('daily_log')
-    check(f'30 days of daily log, last one today ({len(log)} rows)',
-          len(log) == 30 and log[-1]['date'] == today.isoformat())
+    first = datetime.date.fromisoformat(log[0]['date'])
+    month = {r['date'] for r in log if r['date'] > (today - datetime.timedelta(days=30)).isoformat()}
+    check(f'two years of daily log, last one today ({len(log)} rows from {first})',
+          (today - first).days == 729 and log[-1]['date'] == today.isoformat() and 600 < len(log) < 730)
+    check('a few days without a record, but none in the last month', len(month) == 30)
     check('the whole daily log is filled (stress, activity, sleep quality, symptoms, notes in Spanish)',
           all(r['stress'] is not None and r['activity'] is not None and r['sleep_quality'] is not None for r in log)
           and any(r['symptoms'] not in (None, 'none') for r in log)
           and any(r['note'] and 'Semana dura' in r['note'] for r in log))
+    check('a relapse with symptoms over 24 h in the past, never in the last month',
+          any(r['symptoms_over_24h'] for r in log) and not any(r['symptoms_over_24h'] for r in log
+                                                                 if r['date'] in month))
     preds = Database.get_rows('predictions')
-    check(f'a stored prediction for every day after the first, and tomorrow ({len(preds)})', len(preds) >= 30)
-    check('weather for the 30 days and tomorrow', len(Database.get_rows('daily_weather')) == 31)
+    check(f'a stored prediction for every day of the last year, and tomorrow ({len(preds)})',
+          len(preds) == 365 and preds[-1]['date'] == (today + datetime.timedelta(days=1)).isoformat())
+    check('weather for the two years and tomorrow', len(Database.get_rows('daily_weather')) == 731)
     exp, aids, eq = Database.get_rows('expenses'), Database.get_rows('aids'), Database.get_rows('eq5d_log')
     check(f'hidden cost: {len(exp)} expenses, {len(aids)} aids, {len(eq)} EQ-5D check-ins',
-          len(exp) == 14 and len(aids) == 2 and len(eq) == 2 and any(a['status'] == 'granted' for a in aids))
+          len(exp) == 14 and len(aids) == 2 and len(eq) == 9 and any(a['status'] == 'granted' for a in aids))
     check('settings copied from the real database (language, city)',
           Database.get_lang() == 'es' and Database.get('city_set') == 'Barcelona')
     check('every consent on in the demo (it shows every feature)', all(Database.get_consents().values()))
@@ -68,7 +75,16 @@ def main():
     rows, is_demo = evolution.load_history(30)
     check('progress tab shows the example patient with its stored forecasts',
           not is_demo and len(evolution.forecasts(rows, is_demo)) >= 29)
-    check('gamification: 30 logged days', gamification.total_logged_days() == 30)
+    check(f'gamification: every logged day counts ({gamification.total_logged_days()})',
+          gamification.total_logged_days() == len(log))
+    history = evolution.load_history(evolution.LONG_DAYS)[0]
+    by_season = evolution.seasons(history)
+    check('long term: the four seasons, each with two years behind it',
+          [x['season'] for x in by_season] == list(evolution.SEASONS) and min(x['years'] for x in by_season) >= 2)
+    check('long term: summer is the hardest season (heat)', max(by_season, key=lambda x: x['mean'])['season'] == 'summer')
+    check('long term: 3-month trend, 12 months, heat comparison',
+          evolution.long_trend(history, today) is not None and len(evolution.monthly(history, today)) == 12
+          and evolution.heat_pattern(history)['enough'])
     from app.costs import db_helper
     snap = db_helper.get_costs_snapshot()
     check('costs snapshot computes', snap['expenses_summary'] is not None and snap['aids'])
@@ -101,6 +117,16 @@ def main():
         demo_mode.fill = original
     check('a failed start goes back to the real data', not demo_mode.active() and Database.DB_FILE == real_file
           and Database.get_cipher() is real_cipher and len(Database.get_rows('daily_log')) == 2)
+
+    print('example patient')
+    for day in (datetime.date(2026, 3, 20), datetime.date(2026, 7, 1), datetime.date(2026, 10, 5)):
+        by_season = evolution.seasons(demo_mode.example_days(day))
+        check(f"presentation on {day}: summer is still the hardest season",
+              max(by_season, key=lambda x: x['mean'])['season'] == 'summer')
+    check('same days every time (deterministic)', demo_mode.example_days(today) == demo_mode.example_days(today))
+    check('fatigue always 1-10', all(1 <= r['fatigue'] <= 10 for r in demo_mode.example_days(today)))
+    check('the empty Progress tab shows the same patient, with the long-term cards',
+          [r['fatigue'] for r in evolution.demo_history(today)] == [r['fatigue'] for r in demo_mode.example_days(today)])
 
     print('seasonal weather')
     for day, expect in ((datetime.date(2026, 7, 15), True), (datetime.date(2026, 12, 15), False)):

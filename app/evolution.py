@@ -14,7 +14,6 @@ import json
 import statistics
 from collections import Counter
 
-from app.config import DEMO_PATIENT_FILE
 from app.db_manager import Database
 from app.prediction import service
 
@@ -27,16 +26,10 @@ def high_fatigue_cut():
 # ------------------------------------------------------------------ history
 
 def demo_history(today=None):
-    """Fictitious patient (app/demo/demo_patient.json) with its last day on `today`."""
-    today = today or service.today()
-    with open(DEMO_PATIENT_FILE, encoding='utf-8') as f:
-        days = json.load(f)['days']
-    last = days[-1]['day']
-    return [
-        {'date': (today - datetime.timedelta(days=last - d['day'])).isoformat(),
-         'fatigue': d['fatigue'], 'sleep_hours': d['sleep_hours'], 'steps': d['steps']}
-        for d in days
-    ]
+    """Fictitious patient (app/demo/demo_patient.json, the same as the presentation mode) with its last day
+    on `today` and the season of the real calendar (app/demo_mode.example_days)."""
+    from app import demo_mode
+    return demo_mode.example_days(today or service.today(), Database.get_lang())
 
 
 def load_history(days=30, today=None):
