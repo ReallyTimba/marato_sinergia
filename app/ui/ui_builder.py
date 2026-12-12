@@ -9,6 +9,7 @@ from app.config import (
 from app.db_manager import Database
 from app.translations import t
 from app.ui.city_search import CitySearch
+from app.ui.ui_dailylogger import NAV_LABEL, DailyLogger
 from app.ui.ui_dropdowns import LanguageSelector
 from app.ui.ui_theme import make_card, make_card_border, make_card_gradient, make_card_shadow
 
@@ -258,6 +259,9 @@ class UIBuilder:
             expand=True,
         )
 
+        self.daily_logger = DailyLogger(self.app, lang)
+        self.log_page = self.daily_logger.control
+
         ls = LanguageSelector(self.app)
         self.consent_switches = {}
         current_consents = Database.get_consents()
@@ -361,12 +365,13 @@ class UIBuilder:
         # (label key, icon, selected icon, page). The order here = order in the bar.
         self.nav_pages = [
             ('weather_nav', ft.Icons.WB_SUNNY_OUTLINED, ft.Icons.SUNNY, self.weather_page),
+            ('log_nav', ft.Icons.EDIT_NOTE_OUTLINED, ft.Icons.EDIT_NOTE, self.log_page),
             ('settings', ft.Icons.SETTINGS_OUTLINED, ft.Icons.SETTINGS_SHARP, self.settings_page),
         ]
 
         self.app.page.navigation_bar = ft.NavigationBar(
             destinations=[
-                ft.NavigationBarDestination(icon=icon, selected_icon=selected, label=t(label, lang))
+                ft.NavigationBarDestination(icon=icon, selected_icon=selected, label=NAV_LABEL.get(lang, NAV_LABEL['en']) if label == 'log_nav' else t(label, lang))
                 for label, icon, selected, _ in self.nav_pages
             ],
             on_change=lambda e: self.app.navigate(e),
