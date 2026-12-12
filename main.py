@@ -68,6 +68,7 @@ class App:
         self.page.clean()
         self.page.navigation_bar.visible = True
         self.page.navigation_bar.selected_index = 0
+        self.ui.refresh_home_gamification()
         self.page.add(self.ui.home_page)
         self.page.update()
         self.refresh_prediction()
@@ -170,10 +171,16 @@ class App:
             self.update_weather()
         self.page.update()
 
+    def change_gamification(self, e):
+        Database.set_gamification_enabled(e.control.value)
+        self.ui.refresh_home_gamification()
+        self.page.update()
+
     def confirm_delete_personal_data(self, e=None):
         def do_delete(ev):
             self.page.pop_dialog()
             Database.delete_personal_data()
+            self.ui.refresh_home_gamification()
             self.refresh_prediction()
             done_dialog = ft.AlertDialog(
                 content=ft.Text(t('delete_data_done', self.lang)),
@@ -218,6 +225,7 @@ class App:
         elif self.ui.nav_pages[i][3] is self.ui.log_page:
             self.ui.daily_logger.refresh()
         elif self.ui.nav_pages[i][3] is self.ui.home_page:
+            self.ui.refresh_home_gamification()
             self.refresh_prediction()      # back home: the card shows the latest log at once
         self.page.clean()
         self.page.add(self.ui.nav_pages[i][3])
