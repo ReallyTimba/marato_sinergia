@@ -1,5 +1,6 @@
 import asyncio
 import datetime
+import logging
 
 import flet as ft
 import requests
@@ -19,6 +20,7 @@ from app.ui import ui_builder
 from app.ui.ui_builder import UIBuilder
 from app.ui.ui_screens import ConsentScreen, LanguageScreen, LoadingScreen, NoConnectionScreen
 from app import weather
+from app.prediction import service as prediction
 
 
 class App:
@@ -45,6 +47,9 @@ class App:
         self.measure = Database.get_units()
         self.lang = Database.get_lang()
         self.weather_data = None
+        self._prediction_lock = asyncio.Lock()   # one prediction refresh at a time
+        self._prediction_day = None              # date of the last refresh
+        self.page.on_app_lifecycle_state_change = self._on_lifecycle_change
 
         self.language_screen = LanguageScreen(self, on_complete=self._on_language_complete, lang=self.lang)
         if not Database.lang_needed():
@@ -81,19 +86,47 @@ class App:
             self.noconnection.show_screen()
             return
         self.process_weather_data(self.weather_data, show_page)
-        await self._save_daily_weather(coords)
+        await self._refresh_prediction()                 # with the weather already stored (offline-safe)
+        if await self._save_daily_weather(coords):
+            await self._refresh_prediction()             # again with today's forecast (heat factor, alerts)
 
     async def _save_daily_weather(self, coords):
-        """Store recent daily weather + tomorrow's forecast for the model.
+        """Store recent daily weather + tomorrow's forecast for the model. Returns True if saved.
         Only with the 'weather_location' consent; errors are ignored (we try again next time)."""
         if not Database.get_consent('weather_location'):
-            return
+            return False
         try:
             days = await asyncio.to_thread(weather.get_daily_weather, *coords, past_days=WEATHER_PAST_DAYS)
         except (requests.exceptions.RequestException, KeyError, ValueError):
+            return False
+        await asyncio.to_thread(Database.save_days, 'daily_weather', days, lat=coords[0], lon=coords[1])
+        return True
+
+    # ------------------------------------------------------------------ prediction
+
+    def refresh_prediction(self):
+        """Recompute the fatigue prediction card from the local data. Cheap (a few ms, off the UI thread):
+        call it after saving the daily log, so the card reflects the new day at once."""
+        self.page.run_task(self._refresh_prediction)
+
+    async def _refresh_prediction(self):
+        if not hasattr(self, 'ui'):
             return
-        for day in days:
-            Database.save_day('daily_weather', lat=coords[0], lon=coords[1], **day)
+        async with self._prediction_lock:
+            try:
+                view = await asyncio.to_thread(prediction.refresh)
+            except Exception:   # the prediction is an extra: it must never break the rest of the app
+                logging.exception('fatigue prediction failed')
+                self.ui.prediction_card.show_unavailable()
+            else:
+                self.ui.prediction_card.show(view)
+            self._prediction_day = datetime.date.today()
+            self.page.update()
+
+    def _on_lifecycle_change(self, e):
+        # back to the app on another day (e.g. opened yesterday evening): the card must move on
+        if e.state == ft.AppLifecycleState.RESUME and self._prediction_day not in (None, datetime.date.today()):
+            self.refresh_prediction()
 
     def process_weather_data(self, data, show_page=True):
         degrees = ' °C' if self.measure == 'metric' else ' °F'
@@ -195,6 +228,7 @@ class App:
     def change_system(self, e):
         self.measure = 'imperial' if self.measure != 'imperial' else 'metric'
         Database.set(units=self.measure)
+        self.ui.prediction_card.units = self.measure
         self.ui.units_text.value = f"{t('units', self.lang)}: {t(f'{self.measure}_units', self.lang)}"
         self.get_weather(show_page=False)   # re-download with the new units, stay on Settings
         self.page.update()
@@ -207,6 +241,7 @@ class App:
         def do_delete(ev):
             self.page.pop_dialog()
             Database.delete_personal_data()
+            self.refresh_prediction()
             done_dialog = ft.AlertDialog(
                 content=ft.Text(t('delete_data_done', self.lang)),
                 actions=[ft.TextButton(content=ft.Text('OK', color=ACCENT), on_click=lambda ev2: self.page.pop_dialog())],

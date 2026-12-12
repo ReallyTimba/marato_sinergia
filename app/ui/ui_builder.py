@@ -9,6 +9,7 @@ from app.config import (
 from app.db_manager import Database
 from app.translations import t
 from app.ui.city_search import CitySearch
+from app.ui.prediction_card import PredictionCard
 from app.ui.ui_dailylogger import NAV_LABEL, DailyLogger
 from app.ui.ui_dropdowns import LanguageSelector
 from app.ui.ui_theme import make_card, make_card_border, make_card_gradient, make_card_shadow
@@ -157,6 +158,10 @@ class UIBuilder:
             on_click=lambda e: self.app.reset_city(e),
         )
 
+        # Fatigue prediction (filled by App.refresh_prediction(), hidden until then)
+
+        self.prediction_card = PredictionCard(lang, Database.get_units())
+
         # Units switch
 
         self.units_text = ft.Text('', size=16, color=ft.Colors.WHITE)
@@ -177,8 +182,9 @@ class UIBuilder:
             ),
         ], horizontal_alignment=ft.CrossAxisAlignment.CENTER)
 
-        self.main_col = ft.Column(  # ALL THE WEATHER INFO IS HERE
+        self.main_col = ft.Column(  # PREDICTION + ALL THE WEATHER INFO IS HERE
             [
+                self.prediction_card.control,
                 ft.Row([self.time_widget, self.general_data], spacing=GAP),
                 ft.Row([self.humidity_info, self.pressure_info], spacing=GAP),
                 ft.Container(
