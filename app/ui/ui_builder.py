@@ -6,6 +6,7 @@ from app.config import (
     ICON_COLOR, NAV_INDICATOR_COLOR, SURFACE_COLOR,
     SWITCH_ACTIVE, SWITCH_INACTIVE,
 )
+from app import gamification
 from app.costs.page import CostsPage
 from app.db_manager import Database
 from app.translations import t
@@ -13,6 +14,7 @@ from app.ui.city_search import CitySearch
 from app.ui.prediction_card import PredictionCard
 from app.ui.ui_dailylogger import NAV_LABEL, DailyLogger
 from app.ui.ui_dropdowns import LanguageSelector
+from app.ui.ui_gamification import build_gamification_card, build_heatmap_card
 from app.ui.ui_theme import make_card, make_card_border, make_card_gradient, make_card_shadow
 from app.ui.ui_evolution import EvolutionPage
 
@@ -80,9 +82,15 @@ class UIBuilder:
 
         self.prediction_card = PredictionCard(lang, Database.get_units(), on_log=self.app.open_log)
 
-        # Units switch
+        # Units & Gamification switches
 
         self.units_text = ft.Text('', size=16, color=ft.Colors.WHITE)
+        self.gamification_switch = ft.CupertinoSwitch(
+            value=Database.is_gamification_enabled(),
+            inactive_track_color=SWITCH_INACTIVE,
+            active_track_color=SWITCH_ACTIVE,
+            on_change=lambda e: self.app.change_gamification(e),
+        )
         self.switches = ft.Column([
             ft.Row(
                 [
@@ -97,6 +105,25 @@ class UIBuilder:
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 width=CONTROL_WIDTH
+            ),
+            ft.Container(
+                ft.Column(
+                    [
+                        ft.Row(
+                            [
+                                ft.Text(t('gamification_setting_label', lang), size=15,
+                                        weight=ft.FontWeight.W_500, color=ft.Colors.WHITE, expand=True),
+                                self.gamification_switch,
+                            ],
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        ),
+                        ft.Text(t('gamification_setting_info', lang), size=12, color=ft.Colors.WHITE_70),
+                    ],
+                    spacing=2,
+                ),
+                width=CONTROL_WIDTH,
+                padding=ft.Padding(top=8),
             ),
         ], horizontal_alignment=ft.CrossAxisAlignment.CENTER)
 
@@ -157,8 +184,15 @@ class UIBuilder:
             )
         )
 
+        self.home_gamification_box = ft.Container()
+        self.home_heatmap_box = ft.Container()
         self.home_page = ft.Container(
-            ft.Column([self.prediction_card.control], expand=True, scroll=ft.ScrollMode.AUTO),
+            ft.Column(
+                [self.prediction_card.control, self.home_gamification_box, self.home_heatmap_box],
+                spacing=GAP,
+                expand=True,
+                scroll=ft.ScrollMode.AUTO,
+            ),
             padding=ft.Padding(left=20, right=20, top=40, bottom=10),
             expand=True,
         )
@@ -268,6 +302,17 @@ class UIBuilder:
             switch.value = consents.get(purpose, False)
         if hasattr(self, 'costs_page_obj'):
             self.costs_page_obj.refresh(update_page=False)
+
+    def refresh_home_gamification(self):
+        logged = gamification.logged_dates()
+        if Database.is_gamification_enabled():
+            summary = gamification.progress_summary(len(logged))
+            self.home_gamification_box.content = build_gamification_card(self, summary, lang)
+            self.home_gamification_box.visible = True
+        else:
+            self.home_gamification_box.content = None
+            self.home_gamification_box.visible = False
+        self.home_heatmap_box.content = build_heatmap_card(self, logged, lang)
 
     # ---------------------------------------------------------------- navigation
 

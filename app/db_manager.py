@@ -34,6 +34,7 @@ class Database:
         'units': "TEXT DEFAULT 'metric'",
         'lang': "TEXT DEFAULT 'ca'",
         'lang_selected': 'INTEGER DEFAULT 0',
+        'gamification_enabled': 'INTEGER DEFAULT 1',
         'disease_type': "TEXT DEFAULT 'em'",  # 'em' | 'ela'
         'key_check': 'BLOB',                  # "ok" encrypted with the database key: tells if a key fits
         'db_id': 'TEXT',                      # random id of this database: names its key in the secure storage
@@ -456,3 +457,12 @@ class Database:
     def lang_needed(cls):
         """True on first launch before the user has confirmed their language."""
         return not bool(cls.get('lang_selected'))
+
+    @classmethod
+    def is_gamification_enabled(cls):
+        val = cls.get('gamification_enabled')
+        return True if val is None else bool(val)
+
+    @classmethod
+    def set_gamification_enabled(cls, enabled):
+        cls.set(gamification_enabled=1 if enabled else 0)
