@@ -28,6 +28,11 @@ FACTORS = {      # factor -> unit used to report the effect (fatigue points per 
     'bedtime_shift_hours': 1.0, 'wake_hr_mean': 5.0, 'wake_rmssd_mean': 10.0, 'wake_stress_mean': 0.1,
     'wake_lf_hf_median': 1.0, 'eda_mean': 100.0, 'skin_temp_p95': 1.0, 'walk_cadence_mean': 0.1,
     'longest_walk_min': 10.0, 'longest_walk_cadence_change': 0.1,
+    # causal deviations from the person's own baseline (master table ideas, past days only)
+    'steps_ratio': 0.5, 'cadence_dev': 0.1, 'sleep_rmssd_dev_pct': 10.0, 'sleep_hr_dev': 5.0,
+    'skin_temp_p95_dev': 1.0, 'wake_stress_dev': 0.1, 'eda_dev_pct': 50.0,
+    # evening self-reported stress (12 people, 8 patients)
+    'stress': 1.0, 'stress_dev': 1.0,
 }
 N_PERM = 500
 N_BOOT = 500
@@ -109,6 +114,76 @@ def factor_table(rows, detrend=True, seed=0):
     return pd.DataFrame(out)
 
 
+def _boot_corr(x, y, groups, n_boot=N_BOOT, seed=0):
+    """Pearson r with a 95 % bootstrap CI by person."""
+    rng = np.random.default_rng(seed)
+    df = pd.DataFrame({'x': x, 'y': y, 'g': groups}).dropna()
+    people = df['g'].unique()
+    r = df['x'].corr(df['y'])
+    boot = []
+    for _ in range(n_boot):
+        pick = rng.choice(people, len(people))
+        b = pd.concat([df[df['g'] == p] for p in pick])
+        boot.append(b['x'].corr(b['y']))
+    lo, hi = np.nanpercentile(boot, [2.5, 97.5])
+    return r, lo, hi, len(people), len(df)
+
+
+def master_checks(rows):
+    """The master table's claims, with its leaky columns vs the causal versions."""
+    raw = pd.read_csv(os.path.join(C.DATA_DIR, C.MASTER_FILE), encoding='utf-8-sig')
+    raw = raw[(raw['category'] == C.PATIENT_CATEGORY) & raw[C.SPIKE_LABEL].notna()]
+    pat = rows[(rows['patient'] == 1)]
+    spike = pat['spike_label'] == 1
+    leak_spike = raw[C.SPIKE_LABEL] == 1
+    return [
+        '## Master table: what holds without the leak', '',
+        f"- Spike label (tomorrow >= the person's median of the whole period + 1.2): {raw[C.SPIKE_LABEL].mean():.1%} "
+        f"of patient days ({int(leak_spike.sum())} spikes).",
+        f"- Steps the day before a spike / usual steps: with the master table's column (median of the whole period, "
+        f"future included) {raw.loc[leak_spike, 'walk_overload_ratio'].mean():.2f} vs "
+        f"{raw.loc[~leak_spike, 'walk_overload_ratio'].mean():.2f} on other days; with the causal version (past days only, "
+        f"what the app can know) {pat.loc[spike, 'steps_ratio'].mean():.2f} vs {pat.loc[~spike, 'steps_ratio'].mean():.2f} "
+        f"(medians {pat.loc[spike, 'steps_ratio'].median():.2f} vs {pat.loc[~spike, 'steps_ratio'].median():.2f}). "
+        'Most of the difference came from using future days in the baseline.', '',
+    ]
+
+
+def profile_checks(days):
+    """Between people: does the profile tell the usual level?"""
+    per = days.groupby(C.ID_COL).agg(fatigue=(C.TODAY, 'mean'), patient=('patient', 'first'), edss=('edss', 'first'),
+                                     age=('age', 'first'), female=('female', 'first'),
+                                     progressive=('progressive', 'first')).reset_index()
+    pat = per[per['patient'] == 1]
+    lines = ['## Profile and usual level (between people)', '',
+             f"Mean fatigue per person: patients {pat['fatigue'].mean():.2f}, controls "
+             f"{per.loc[per['patient'] == 0, 'fatigue'].mean():.2f}. Correlation with the patient's mean fatigue "
+             '(95 % bootstrap CI by person):', '',
+             '| profile | r | 95 % CI | patients |', '|---|---:|---|---:|']
+    for c in ('edss', 'age', 'female', 'progressive'):
+        r, lo, hi, n, _ = _boot_corr(pat[c], pat['fatigue'], pat[C.ID_COL])
+        lines.append(f'| {c} | {r:+.2f} | [{lo:+.2f}, {hi:+.2f}] | {n} |')
+    return lines + ['']
+
+
+def stress_checks(rows):
+    """Self-reported stress: pooled correlation (what the data notes report) vs within the person."""
+    lines = ['## Self-reported stress', '']
+    for who, sub in (('patients', rows[rows['patient'] == 1]), ('everybody', rows)):
+        s = sub[sub['stress'].notna()]
+        r, lo, hi, n, k = _boot_corr(s['stress'], s['target'], s[C.ID_COL])
+        rt, _, _, _, _ = _boot_corr(s['stress'], s['today'], s[C.ID_COL])
+        w = _within(s, ['stress', 'target'], detrend=False)
+        rw, lo_w, hi_w, _, _ = _boot_corr(w['stress'], w['target'], s[C.ID_COL])
+        lines.append(f'- {who} ({n} people, {k} days): stress vs tomorrow r = {r:+.2f} [{lo:+.2f}, {hi:+.2f}] '
+                     f'(vs today {rt:+.2f}); within the person (each one compared with themselves) '
+                     f'r = {rw:+.2f} [{lo_w:+.2f}, {hi_w:+.2f}].')
+    lines += ['', 'The pooled correlation mixes "who you are" (people who report more stress also report more '
+              'fatigue) with day-to-day changes; only the within-person part can move tomorrow\'s prediction for '
+              'a given patient.', '']
+    return lines
+
+
 def weather_check(days):
     w = days.attrs['weather']
     x = days[[C.ID_COL, C.DATE_COL, 'pressure_mean']].dropna().copy()
@@ -161,6 +236,7 @@ def main():
         lines.append('')
         if detrend:
             t.to_csv(os.path.join(C.REPORTS_DIR, 'daily_factors.csv'), index=False)
+    lines += master_checks(rows) + profile_checks(days) + stress_checks(rows)
     lines += [f'{len(FACTORS)} factors were tested: with p_het < 0.05 about one would pass by chance. '
               'Heat was a hypothesis before looking (Uhthoff phenomenon, CLAUDE.md); the rest is exploratory.']
     os.makedirs(C.REPORTS_DIR, exist_ok=True)

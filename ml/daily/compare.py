@@ -42,7 +42,18 @@ EXPERIMENTS = {
     'nn tanh 16 app, input dropout 0.2': {'kind': 'nn', 'features': 'app', 'model': {'input_dropout': 0.2}},
     'nn tanh 16 app, patients only': {'kind': 'nn', 'features': 'app', 'train': {'train_on_controls': False}},
     'nn tanh 16 wearable, input dropout 0.2': {'kind': 'nn', 'features': 'wearable', 'model': {'input_dropout': 0.2}},
+    # master table: profile, causal deviations, self-reported stress
+    'ridge history+clinical': {'kind': 'ridge', 'features': 'history+clinical'},
+    'nn tanh 16 history+clinical': {'kind': 'nn', 'features': 'history+clinical'},
+    'nn tanh 16 history+stress': {'kind': 'nn', 'features': 'history+stress'},
+    'nn tanh 16 history+clinical+stress': {'kind': 'nn', 'features': 'history+clinical+stress'},
+    'nn tanh 16 history+steps_ratio': {'kind': 'nn', 'features': 'history+steps_ratio'},
+    'nn tanh 16 app+clinical+stress': {'kind': 'nn', 'features': 'app+clinical+stress'},
+    'nn tanh 16 wearable_dev': {'kind': 'nn', 'features': 'wearable_dev'},
+    'nn tanh 16 all, input dropout 0.2': {'kind': 'nn', 'features': 'all', 'model': {'input_dropout': 0.2}},
 }
+STRESS_MODELS = ['usual level (personal base)', 'nn tanh 16 history', 'nn tanh 16 history+stress',
+                 'nn tanh 16 history+clinical+stress']
 ADAPTER_MODEL = 'nn tanh 16 history'   # = config.FINAL
 PRIOR_SDS = [1e-6, 0.05, 0.1, 0.2, 0.3, 0.5]
 SYNTHETIC = {'factor': 'heat', 'sd': 0.5}     # made-up personal heat slopes, points per 5 °C
@@ -62,7 +73,7 @@ def fmt(mean, sd, key, digits=3):
 
 
 def main():
-    D.load()               # downloads the weather once, before the workers start
+    days = D.load()        # downloads the weather once, before the workers start
     results = dict(Parallel(n_jobs=min(len(EXPERIMENTS), os.cpu_count()))(
         delayed(run)(n, s) for n, s in EXPERIMENTS.items()))
 
@@ -73,18 +84,32 @@ def main():
              '- `nll`: logistic negative log-likelihood (quality of the whole predicted distribution, lower = better).',
              f"- `high`: tomorrow >= {C.EVENTS['high']['cut']:g}; `worse`: tomorrow >= usual level + "
              f"{C.EVENTS['worse']['cut']:g}. AUC (0.5 = chance) and Brier score; `brier0` = always saying the base rate.",
+             '- `auc spike`: the team\'s spike label of the master table (tomorrow >= the person\'s median + 1.2).',
              '- `mae d1-3 / d8-14`: error when the person has reported 1-3 days / 8-14 days.', '',
-             '| model | mae | rmse | nll | auc high | brier high (brier0) | auc worse | brier worse (brier0) | mae d1-3 | mae d8-14 |',
-             '|---|---|---|---|---|---|---|---|---|---|']
+             '| model | mae | rmse | nll | auc high | brier high (brier0) | auc worse | brier worse (brier0) | auc spike | mae d1-3 | mae d8-14 |',
+             '|---|---|---|---|---|---|---|---|---|---|---|']
     for name, preds in results.items():
         m, s = summarise(preds)
         lines.append(
             f"| {name} | {fmt(m, s, 'mae')} | {fmt(m, s, 'rmse')} | {fmt(m, s, 'nll')} | {fmt(m, s, 'auc_high')} "
             f"| {m['brier_high']:.3f} ({m['brier0_high']:.3f}) | {fmt(m, s, 'auc_worse')} "
-            f"| {m['brier_worse']:.3f} ({m['brier0_worse']:.3f}) | {m['mae_days_1_3']:.3f} | {m['mae_days_8_14']:.3f} |")
+            f"| {m['brier_worse']:.3f} ({m['brier0_worse']:.3f}) | {fmt(m, s, 'auc_spike')} "
+            f"| {m['mae_days_1_3']:.3f} | {m['mae_days_8_14']:.3f} |")
     m, _ = summarise(results[ADAPTER_MODEL])
     lines += ['', f"Event rates (patients): high {m['rate_high']:.3f}, worse {m['rate_worse']:.3f}; "
               f"mean predicted probability for `{ADAPTER_MODEL}`: high {m['mean_p_high']:.3f}, worse {m['mean_p_worse']:.3f}.", '']
+
+    # self-reported stress: only 12 people have it, so measure there
+    stress_people = sorted(days.loc[days['stress'].notna(), C.ID_COL].unique())
+    lines += ['## People with self-reported stress', '',
+              f'Only {len(stress_people)} people answered the evening stress question (8 patients). Same out-of-fold '
+              'predictions as above, metrics on the days of those patients only (very few: read as a hint).', '',
+              '| model | mae | nll | auc worse | auc spike |', '|---|---|---|---|---|']
+    for name in STRESS_MODELS:
+        m, s = summarise(results[name], people=stress_people)
+        lines.append(f"| {name} | {fmt(m, s, 'mae')} | {fmt(m, s, 'nll')} | {fmt(m, s, 'auc_worse')} "
+                     f"| {fmt(m, s, 'auc_spike')} |")
+    lines.append('')
 
     # personal adapter, day by day, on the out-of-fold predictions of the app network
     spec = personal_spec()

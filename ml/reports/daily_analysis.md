@@ -19,29 +19,38 @@ Fatigue VAS 1..10, patients: population mean 4.07, between-person sd (tau) 1.48,
 | factor | unit | effect | 95 % CI | p_het | sd_slope | people |
 |---|---:|---:|---|---:|---:|---:|
 | weekend_tomorrow | 1 | -0.119 | [-0.282, +0.040] | 0.044 | 0.347 | 54 |
-| wake_rmssd_mean | 10 | -0.084 | [-0.251, +0.084] | 0.058 | 0.210 | 54 |
+| wake_rmssd_mean | 10 | -0.084 | [-0.254, +0.080] | 0.044 | 0.210 | 54 |
+| sleep_hr_dev | 5 | -0.070 | [-0.242, +0.070] | 0.078 | 0.000 | 52 |
 | tom_daylight_hours | 1 | +10.263 | [+0.275, +23.557] | 0.078 | 43.643 | 53 |
-| sleep_midpoint_dev_hours | 1 | -0.086 | [-0.241, +0.054] | 0.114 | 0.000 | 52 |
-| skin_temp_p95 | 1 | +0.005 | [-0.063, +0.088] | 0.160 | 0.051 | 54 |
+| sleep_midpoint_dev_hours | 1 | -0.086 | [-0.244, +0.050] | 0.120 | 0.000 | 52 |
+| skin_temp_p95_dev | 1 | +0.008 | [-0.076, +0.135] | 0.160 | 0.179 | 54 |
+| skin_temp_p95 | 1 | +0.005 | [-0.058, +0.083] | 0.168 | 0.051 | 54 |
+| wake_hr_mean | 5 | +0.054 | [-0.045, +0.155] | 0.174 | 0.000 | 54 |
 | tom_t_max | 5 | -0.042 | [-0.155, +0.089] | 0.186 | 0.316 | 54 |
-| wake_hr_mean | 5 | +0.054 | [-0.043, +0.154] | 0.202 | 0.000 | 54 |
+| sleep_rmssd_dev_pct | 10 | +0.000 | [-0.062, +0.067] | 0.198 | 0.062 | 52 |
 | tom_humidity | 10 | +0.012 | [-0.105, +0.148] | 0.214 | 0.332 | 54 |
+| sleep_hr_dip_pct | 5 | +0.075 | [+0.017, +0.146] | 0.228 | 0.000 | 52 |
 | pressure_change | 5 | +0.017 | [-0.046, +0.083] | 0.230 | 0.268 | 54 |
-| sleep_hr_dip_pct | 5 | +0.075 | [+0.013, +0.154] | 0.251 | 0.000 | 52 |
-| walk_cadence_mean | 0.1 | +0.047 | [-0.035, +0.128] | 0.303 | 0.363 | 54 |
+| stress_dev | 1 | +0.035 | [-0.089, +0.186] | 0.261 | 0.000 | 8 |
 | sleep_hours | 1 | -0.030 | [-0.104, +0.041] | 0.305 | 0.000 | 52 |
+| walk_cadence_mean | 0.1 | +0.047 | [-0.038, +0.132] | 0.323 | 0.363 | 54 |
 | t_max_change | 5 | +0.019 | [-0.105, +0.142] | 0.339 | 0.048 | 54 |
+| sleep_rmssd_mean | 10 | -0.020 | [-0.113, +0.086] | 0.347 | 0.280 | 52 |
 | sleep_hours_dev | 1 | -0.036 | [-0.101, +0.034] | 0.359 | 0.000 | 52 |
-| sleep_rmssd_mean | 10 | -0.020 | [-0.119, +0.081] | 0.375 | 0.280 | 52 |
-| steps_k | 3 | -0.004 | [-0.056, +0.048] | 0.411 | 0.187 | 54 |
-| longest_walk_cadence_change | 0.1 | -0.017 | [-0.069, +0.032] | 0.421 | 0.000 | 53 |
-| wake_stress_mean | 0.1 | +0.059 | [-0.067, +0.228] | 0.429 | 2.225 | 54 |
-| longest_walk_min | 10 | +0.005 | [-0.042, +0.055] | 0.623 | 0.000 | 54 |
-| eda_mean | 100 | +0.001 | [-0.032, +0.017] | 0.739 | 0.142 | 54 |
-| wake_lf_hf_median | 1 | +0.082 | [-0.010, +0.169] | 0.814 | 0.000 | 54 |
-| steps_k_dev | 3 | +0.005 | [-0.047, +0.065] | 0.826 | 0.000 | 54 |
-| today_dev | 1 | -0.008 | [-0.081, +0.087] | 0.892 | 0.000 | 54 |
-| bedtime_shift_hours | 1 | +0.038 | [-0.012, +0.083] | 0.974 | 0.000 | 52 |
+| stress | 1 | -0.029 | [-0.110, +0.120] | 0.369 | 0.000 | 8 |
+| cadence_dev | 0.1 | +0.091 | [-0.007, +0.185] | 0.415 | 0.461 | 54 |
+| steps_k | 3 | -0.010 | [-0.062, +0.043] | 0.421 | 0.183 | 54 |
+| wake_stress_mean | 0.1 | +0.059 | [-0.070, +0.236] | 0.435 | 2.225 | 54 |
+| longest_walk_cadence_change | 0.1 | -0.017 | [-0.065, +0.031] | 0.459 | 0.000 | 53 |
+| steps_ratio | 0.5 | +0.020 | [-0.016, +0.057] | 0.557 | 0.213 | 54 |
+| eda_dev_pct | 50 | -0.025 | [-0.076, +0.017] | 0.599 | 0.528 | 54 |
+| wake_stress_dev | 0.1 | +0.110 | [-0.032, +0.299] | 0.623 | 0.000 | 54 |
+| longest_walk_min | 10 | -0.001 | [-0.055, +0.052] | 0.653 | 0.000 | 54 |
+| eda_mean | 100 | +0.001 | [-0.031, +0.016] | 0.717 | 0.142 | 54 |
+| wake_lf_hf_median | 1 | +0.082 | [-0.007, +0.178] | 0.834 | 0.000 | 54 |
+| steps_k_dev | 3 | -0.000 | [-0.052, +0.056] | 0.836 | 0.000 | 54 |
+| today_dev | 1 | -0.008 | [-0.079, +0.087] | 0.876 | 0.000 | 54 |
+| bedtime_shift_hours | 1 | +0.038 | [-0.011, +0.085] | 0.948 | 0.000 | 52 |
 
 ## Same without detrending
 
@@ -52,26 +61,58 @@ Fatigue VAS 1..10, patients: population mean 4.07, between-person sd (tau) 1.48,
 | tom_daylight_hours | 1 | +0.104 | [-0.479, +0.764] | 0.002 | 1.029 | 54 |
 | tom_t_max | 5 | -0.098 | [-0.223, +0.028] | 0.042 | 0.457 | 54 |
 | tom_humidity | 10 | +0.005 | [-0.119, +0.146] | 0.042 | 0.618 | 54 |
-| wake_rmssd_mean | 10 | -0.051 | [-0.228, +0.136] | 0.072 | 0.369 | 54 |
-| sleep_midpoint_dev_hours | 1 | -0.029 | [-0.169, +0.108] | 0.148 | 0.000 | 52 |
-| longest_walk_min | 10 | -0.004 | [-0.059, +0.054] | 0.150 | 0.000 | 54 |
-| walk_cadence_mean | 0.1 | +0.080 | [-0.002, +0.159] | 0.164 | 0.514 | 54 |
+| wake_rmssd_mean | 10 | -0.051 | [-0.227, +0.140] | 0.072 | 0.369 | 54 |
+| walk_cadence_mean | 0.1 | +0.080 | [-0.004, +0.163] | 0.136 | 0.514 | 54 |
+| sleep_midpoint_dev_hours | 1 | -0.029 | [-0.179, +0.109] | 0.168 | 0.000 | 52 |
+| stress_dev | 1 | +0.044 | [-0.093, +0.229] | 0.170 | 0.000 | 8 |
+| longest_walk_min | 10 | -0.009 | [-0.064, +0.049] | 0.180 | 0.000 | 54 |
 | sleep_hours | 1 | -0.041 | [-0.116, +0.028] | 0.196 | 0.000 | 52 |
-| skin_temp_p95 | 1 | -0.022 | [-0.078, +0.038] | 0.271 | 0.227 | 54 |
-| steps_k | 3 | -0.005 | [-0.066, +0.052] | 0.277 | 0.297 | 54 |
-| wake_hr_mean | 5 | +0.076 | [-0.023, +0.186] | 0.487 | 0.000 | 54 |
-| eda_mean | 100 | +0.008 | [-0.026, +0.027] | 0.491 | 0.265 | 54 |
-| sleep_hr_dip_pct | 5 | +0.084 | [+0.022, +0.157] | 0.505 | 0.000 | 52 |
+| sleep_hr_dev | 5 | -0.091 | [-0.261, +0.065] | 0.224 | 0.000 | 52 |
+| steps_k | 3 | -0.011 | [-0.070, +0.043] | 0.271 | 0.297 | 54 |
+| skin_temp_p95 | 1 | -0.022 | [-0.078, +0.042] | 0.305 | 0.227 | 54 |
+| skin_temp_p95_dev | 1 | +0.041 | [-0.027, +0.159] | 0.337 | 0.299 | 54 |
+| cadence_dev | 0.1 | +0.081 | [-0.018, +0.182] | 0.357 | 0.561 | 54 |
+| eda_mean | 100 | +0.008 | [-0.027, +0.026] | 0.429 | 0.265 | 54 |
+| stress | 1 | +0.031 | [-0.044, +0.168] | 0.433 | 0.000 | 8 |
+| sleep_hr_dip_pct | 5 | +0.084 | [+0.023, +0.153] | 0.463 | 0.000 | 52 |
+| wake_stress_dev | 0.1 | +0.087 | [-0.080, +0.301] | 0.487 | 0.000 | 54 |
+| wake_hr_mean | 5 | +0.076 | [-0.031, +0.175] | 0.489 | 0.000 | 54 |
 | sleep_hours_dev | 1 | -0.029 | [-0.099, +0.042] | 0.519 | 0.000 | 52 |
+| steps_ratio | 0.5 | +0.025 | [-0.015, +0.066] | 0.543 | 0.236 | 54 |
 | weekend_tomorrow | 1 | -0.196 | [-0.333, -0.046] | 0.563 | 0.000 | 54 |
-| longest_walk_cadence_change | 0.1 | -0.023 | [-0.071, +0.029] | 0.635 | 0.000 | 53 |
-| wake_stress_mean | 0.1 | +0.104 | [-0.026, +0.283] | 0.665 | 0.000 | 54 |
-| wake_lf_hf_median | 1 | +0.103 | [-0.022, +0.213] | 0.669 | 0.000 | 54 |
+| sleep_rmssd_dev_pct | 10 | +0.006 | [-0.052, +0.067] | 0.599 | 0.000 | 52 |
+| sleep_rmssd_mean | 10 | +0.002 | [-0.106, +0.128] | 0.679 | 0.000 | 52 |
+| wake_stress_mean | 0.1 | +0.104 | [-0.027, +0.290] | 0.681 | 0.000 | 54 |
 | pressure_change | 5 | +0.028 | [-0.040, +0.090] | 0.683 | 0.119 | 54 |
 | t_max_change | 5 | +0.046 | [-0.071, +0.171] | 0.683 | 0.000 | 54 |
-| sleep_rmssd_mean | 10 | +0.002 | [-0.100, +0.122] | 0.687 | 0.000 | 52 |
-| steps_k_dev | 3 | +0.014 | [-0.040, +0.081] | 0.733 | 0.000 | 54 |
-| today_dev | 1 | +0.142 | [+0.062, +0.219] | 0.906 | 0.000 | 54 |
-| bedtime_shift_hours | 1 | +0.017 | [-0.033, +0.064] | 0.974 | 0.000 | 52 |
+| longest_walk_cadence_change | 0.1 | -0.023 | [-0.067, +0.023] | 0.685 | 0.000 | 53 |
+| wake_lf_hf_median | 1 | +0.103 | [-0.016, +0.215] | 0.699 | 0.000 | 54 |
+| steps_k_dev | 3 | +0.007 | [-0.049, +0.065] | 0.715 | 0.000 | 54 |
+| eda_dev_pct | 50 | -0.023 | [-0.073, +0.027] | 0.806 | 0.000 | 54 |
+| today_dev | 1 | +0.142 | [+0.068, +0.217] | 0.910 | 0.000 | 54 |
+| bedtime_shift_hours | 1 | +0.017 | [-0.030, +0.065] | 0.978 | 0.000 | 52 |
 
-24 factors were tested: with p_het < 0.05 about one would pass by chance. Heat was a hypothesis before looking (Uhthoff phenomenon, CLAUDE.md); the rest is exploratory.
+## Master table: what holds without the leak
+
+- Spike label (tomorrow >= the person's median of the whole period + 1.2): 12.1% of patient days (82 spikes).
+- Steps the day before a spike / usual steps: with the master table's column (median of the whole period, future included) 1.47 vs 1.15 on other days; with the causal version (past days only, what the app can know) 1.25 vs 1.17 (medians 1.00 vs 1.00). Most of the difference came from using future days in the baseline.
+
+## Profile and usual level (between people)
+
+Mean fatigue per person: patients 4.07, controls 3.85. Correlation with the patient's mean fatigue (95 % bootstrap CI by person):
+
+| profile | r | 95 % CI | patients |
+|---|---:|---|---:|
+| edss | +0.46 | [+0.17, +0.66] | 54 |
+| age | +0.16 | [-0.10, +0.40] | 54 |
+| female | -0.14 | [-0.40, +0.13] | 54 |
+| progressive | +0.19 | [-0.14, +0.48] | 54 |
+
+## Self-reported stress
+
+- patients (8 people, 100 days): stress vs tomorrow r = +0.39 [+0.11, +0.63] (vs today +0.53); within the person (each one compared with themselves) r = +0.06 [-0.08, +0.23].
+- everybody (12 people, 141 days): stress vs tomorrow r = +0.46 [+0.20, +0.65] (vs today +0.60); within the person (each one compared with themselves) r = +0.11 [-0.02, +0.24].
+
+The pooled correlation mixes "who you are" (people who report more stress also report more fatigue) with day-to-day changes; only the within-person part can move tomorrow's prediction for a given patient.
+
+33 factors were tested: with p_het < 0.05 about one would pass by chance. Heat was a hypothesis before looking (Uhthoff phenomenon, CLAUDE.md); the rest is exploratory.

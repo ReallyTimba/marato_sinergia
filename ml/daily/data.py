@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from ml.daily import config as C
-from app.prediction.runtime import build_features
+from app.prediction.runtime import DEV_FEATURES, build_features
 
 KEYS = [C.ID_COL, 'category', C.DATE_COL]
 WEATHER_VARS = {             # Open-Meteo -> column of the app's daily_weather table (app/weather.py)
@@ -28,19 +28,30 @@ WEATHER_VARS = {             # Open-Meteo -> column of the app's daily_weather t
     'daylight_duration': 'daylight_hours',
     'precipitation_sum': 'precipitation',
 }
-SENSOR_COLUMNS = list(C.WEARABLE)        # wristband columns passed to build_features as they are
+# columns passed to build_features as they are: wristband values, the sources of the deviation features
+# and the profile. steps / stress come under the app's names in _day_dict; activity (0..3) exists only in
+# the app's daily log, not in the study.
+APP_ONLY = ('steps', 'stress', 'activity')
+SENSOR_COLUMNS = list(dict.fromkeys(
+    C.WEARABLE + [key for key, *_ in DEV_FEATURES.values() if key not in APP_ONLY] + C.CLINICAL))
 
 
-def load_tables(data_dir=C.DATA_DIR):
-    """The 4 tables merged on (user_id, category, date). Rows = days with at least one fatigue report."""
-    out = None
-    for name, file in C.TABLES.items():
-        t = pd.read_csv(os.path.join(data_dir, file), encoding='utf-8-sig')     # the files have a BOM
-        if t.duplicated(KEYS).any():
-            raise ValueError(f'{file}: duplicated (user, date) rows')
-        out = t if out is None else out.merge(t, on=KEYS, how='left')
-    out = out.drop(columns=[c for c in C.DROP_COLUMNS if c in out.columns])
-    return out.sort_values([C.ID_COL, C.DATE_COL]).reset_index(drop=True)
+def load_master(data_dir=C.DATA_DIR):
+    """The master table (4 daily tables + profile) with the self-reported stress joined.
+    Rows = days with at least one fatigue report. The leaky engineered columns are dropped."""
+    m = pd.read_csv(os.path.join(data_dir, C.MASTER_FILE), encoding='utf-8-sig')     # the files have a BOM
+    if m.duplicated(KEYS).any():
+        raise ValueError(f'{C.MASTER_FILE}: duplicated (user, date) rows')
+    m = m.drop(columns=[c for c in C.LEAKY_COLUMNS if c in m.columns])
+    # profile as numbers (what the app's profile screen would ask)
+    m['patient'] = (m['category'] == C.PATIENT_CATEGORY).astype(int)
+    m['female'] = (m['gender'] == 'w').astype(float)
+    m['progressive'] = m['MS_type'].isin(['SPMS', 'PPMS']).astype(float)
+    m['edss'] = m['EDSS'].where(m['patient'] == 1, 0.0)      # healthy controls: no disability, EDSS 0
+    s = pd.read_csv(os.path.join(data_dir, C.STRESS_FILE), encoding='utf-8-sig')
+    s = s[KEYS + ['subj_stress_mean']].rename(columns={'subj_stress_mean': 'stress'})
+    m = m.merge(s, on=KEYS, how='left')
+    return m.sort_values([C.ID_COL, C.DATE_COL]).reset_index(drop=True)
 
 
 def weather(start, end, point=C.WEATHER_POINT, cache_dir=C.CACHE_DIR):
@@ -63,13 +74,12 @@ def weather(start, end, point=C.WEATHER_POINT, cache_dir=C.CACHE_DIR):
 
 
 def load(data_dir=C.DATA_DIR):
-    days = load_tables(data_dir)
+    days = load_master(data_dir)
     d = pd.to_datetime(days[C.DATE_COL])
     start = (d.min() - pd.Timedelta(days=1)).strftime('%Y-%m-%d')
     end = (d.max() + pd.Timedelta(days=1)).strftime('%Y-%m-%d')
     w = weather(start, end)
     days.attrs['weather'] = w
-    days['patient'] = (days['category'] == C.PATIENT_CATEGORY).astype(int)
     return days
 
 
@@ -90,7 +100,8 @@ def history_params(prior, max_days=None):
 
 
 def _day_dict(r):
-    d = {'date': r[C.DATE_COL], 'fatigue': r[C.TODAY], 'sleep_hours': r['sleep_hours'], 'steps': r['walk_total_steps']}
+    d = {'date': r[C.DATE_COL], 'fatigue': r[C.TODAY], 'sleep_hours': r['sleep_hours'], 'steps': r['walk_total_steps'],
+         'stress': r['stress']}
     for c in SENSOR_COLUMNS:
         d[c] = r[c]
     return d
@@ -112,7 +123,8 @@ def build_rows(days, prior):
             tomorrow = (pd.Timestamp(date) + pd.Timedelta(days=1)).strftime('%Y-%m-%d')
             f = build_features(hist, history, w_rows.get(date), w_rows.get(tomorrow))
             f.update({C.ID_COL: uid, C.DATE_COL: date, 'patient': r['patient'], 'day_index': len(hist),
-                      'target': r[C.TARGET], 'target_max': r['fatigue_tomorrow_max'], 'today': r[C.TODAY]})
+                      'target': r[C.TARGET], 'target_max': r['fatigue_tomorrow_max'], 'today': r[C.TODAY],
+                      'spike_label': r[C.SPIKE_LABEL]})
             rows.append(f)
     out = pd.DataFrame(rows)
     for c in out.columns:

@@ -71,7 +71,6 @@ class UIBuilder:
     def _build_widgets(self):
 
         self.widget_color = make_card_gradient()
-        self.icon_color = ICON_COLOR
 
         self.city_search = CitySearch(self.app, on_select=self.app.set_city, lang=lang)
 

@@ -21,7 +21,8 @@ ml/.venv/bin/python -m ml.daily.compare    # models compared   -> ml/reports/dai
 ml/.venv/bin/python -m ml.daily.train      # final model -> app/prediction/daily_model.json + ml/reports/daily_training.png
 ml/.venv/bin/python -m ml.daily.tests      # checks of the runtime the app uses
 ml/.venv/bin/python -m ml.daily.demo       # one patient day by day, as the app would show it
-ml/.venv/bin/python -m ml.daily.seed_app   # fill the app's local DB with 14 real days of a patient (dev / demo)
+ml/.venv/bin/python -m ml.daily.seed_app   # fill the app's local DB with 14 real days of a study patient (dev)
+venv/bin/python -m ml.daily.seed_app --fictitious   # 30 days of the fictitious patient (public demos, no study data)
 
 # profile model (FSMC)
 ml/.venv/bin/python -m ml.compare    # -> ml/reports/comparison.md   (~40 s)
@@ -40,10 +41,12 @@ The exported models are in git, so the app works without the data: the next-day 
 
 ## Data
 
-The 4 cleaned daily tables of the Everion wristband + app study (`data/01_fatigue_daily.csv`, `02_walks_daily.csv`, `03_rawboard_daily.csv`, `04_hrv_daily.csv`; how they were cleaned is in the team's data notes):
+`data/master_daily_dataset.csv`: the 4 cleaned daily tables of the Everion wristband + app study (fatigue, walks, wristband sensors, HRV and sleep), merged by the team and joined with the profile (age, sex, MS type, EDSS). Plus `data/05_calib_stress_daily.csv`: evening self-reported stress (0–10).
 - 54 MS patients and 25 healthy controls, about 14 consecutive days each.
 - 1066 person-days, of which 975 have tomorrow's fatigue: 678 of them for patients.
 - Fatigue is a VAS from 1 (none) to 10 (extreme), reported about 4 times a day and averaged per day.
+- Self-reported stress: only 12 people (8 patients), 151 days.
+- The master table's values are the same as the 4 tables (checked). Its engineered columns (`walk_overload_ratio`, `*_dev`...) use the person's median over the **whole** period, future days included: a leak for prediction, so they are not used. `build_features()` recomputes the same ideas with past days only (`runtime.DEV_FEATURES`). Its spike label (tomorrow ≥ the person's median + 1.2) is used only as an extra evaluation target.
 
 **The dates are real, so real weather can be joined.** The wristband barometer follows the day-to-day pressure of Zurich (Open-Meteo archive):
 - the median per-person correlation is 0.93 at the same date;
@@ -62,7 +65,11 @@ So `data.py` adds Zurich's daily weather (temperature, humidity, pressure, dayli
    - +3000 steps: −0.00;
    - pressure change, HRV, EDA, skin temperature: all within ±0.1 point.
    - The only clear effect: **the day before a weekend, fatigue is ~0.2 points lower**.
-3. **Do people react differently? Not detectable in 14 days.** Without detrending, heat and humidity look heterogeneous (p ≈ 0.04). After removing each person's linear trend over the 2 weeks, that disappears (p = 0.19). The apparent "heat reaction" was a drift: the season changes during the 2 weeks while fatigue drifts too. Two weeks per person is too short to tell heat-sensitive patients from the others. This needs the app's own long-term data.
+3. **The master table's new signals do not survive without the leak.**
+   - "Walk overload" the day before a fatigue spike: 1.47× the usual steps vs 1.15× on other days with the table's column, but **1.25× vs 1.17× (medians both 1.00)** when the usual steps come from past days only, which is what the app can know. Within the person, +0.5 in the ratio moves tomorrow by +0.02 points, CI [−0.02, +0.06].
+   - Self-reported stress correlates with tomorrow's fatigue (r = +0.39 in patients, as the data notes say), but that is mostly "who you are": **within the person, r = +0.06 [−0.08, +0.23]**.
+   - EDSS goes with the person's usual fatigue (r = +0.46 [+0.17, +0.66] between patients), but after the first fatigue report the person's own data says more: using EDSS for the starting point of the usual level does not improve even the first day (MAE 0.994 vs 0.998).
+4. **Do people react differently? Not detectable in 14 days.** Without detrending, heat and humidity look heterogeneous (p ≈ 0.04). After removing each person's linear trend over the 2 weeks, that disappears (p = 0.19). The apparent "heat reaction" was a drift: the season changes during the 2 weeks while fatigue drifts too. Two weeks per person is too short to tell heat-sensitive patients from the others. This needs the app's own long-term data.
 
 These are associations, not causes.
 
@@ -71,11 +78,11 @@ These are associations, not causes.
 | | What | Where |
 |---|---|---|
 | **In** | The patient's own fatigue reports (daily log), oldest first, today last | `days` in `DailyModel.predict()` |
-| In (adapter) | Sleep hours, steps, weather today and tomorrow (`daily_weather` rows), weekday | `PersonalAdapter` |
-| In (tested, not used) | App factors (sleep, steps, weather) and wristband values (HRV, EDA, skin temperature, cadence) as network inputs | `FEATURE_SETS['app' / 'wearable']` |
+| In (adapter) | What the daily log collects: sleep hours, activity 0–3, stress 0–10; weather today and tomorrow (`daily_weather` rows), weekday; steps if a pedometer is added | `PersonalAdapter` |
+| In (tested, not used) | App factors (sleep, steps, weather), wristband values and their deviations from the person's baseline, profile (age, sex, MS type, EDSS), self-reported stress, as network inputs | `FEATURE_SETS` |
 | **Out** | Tomorrow's expected fatigue (1–10) ± sd, and the person's usual level | `predict()` → `expected`, `sd`, `usual` |
 | Out | P(high: tomorrow ≥ 6) and P(worse: tomorrow ≥ usual level + 1) | `predict()` → `p` |
-| Out | Reasons: usual level vs. population, today's fatigue, and with the adapter "your sensitivity to heat / sleep / activity / weekend" | `explain()`, `adjust()['personal']` |
+| Out | Reasons: usual level vs. population, today's fatigue, and with the adapter "your sensitivity to heat / sleep / activity / steps / stress / weekend" | `explain()`, `adjust()['personal']` |
 | Out | Alerts with their reason: possible relapse → refer to the clinical team, high risk, worse than usual, heat, still learning (< 3 days) | `alerts()` |
 
 ## Design
@@ -87,7 +94,7 @@ daily log ─► personal history (Bayesian running mean "usual level", personal
      DailyNet ×5:  expected = 1 + 9·sigmoid( logit(usual level) + correction )      spread = exp(...)
                  │       P(event) = sigmoid((expected − cut) / spread)
                  ▼
-     PersonalAdapter (one per patient): + personal sensitivities to heat, sleep, activity, weekend
+     PersonalAdapter (one per patient): + personal sensitivities to heat, sleep, activity, steps, stress, weekend
                  ▼
      explain() / alerts()
 ```
@@ -111,6 +118,12 @@ Full table: [`reports/daily_comparison.md`](reports/daily_comparison.md). Export
 | **Network, history (exported)** | **0.847** | **1.475** | **0.91** | **0.085** | **0.63** | **0.128** |
 | Network, + weather / sleep / steps | 0.857–0.860 | 1.49–1.50 | 0.90 | 0.087 | 0.57–0.59 | 0.130 |
 | Network, + wristband | 0.862 | 1.50 | 0.90 | 0.088 | 0.54 | 0.130 |
+| Network, + profile (age, sex, MS type, EDSS) | 0.856 | 1.494 | 0.90 | 0.087 | 0.60 | 0.128 |
+| Network, + self-reported stress (masked) | 0.847 | 1.479 | 0.91 | 0.086 | 0.63 | 0.127 |
+| Network, + walk overload (causal) | 0.847 | 1.478 | 0.91 | 0.086 | 0.64 | 0.127 |
+| Network, everything (inc. wristband deviations) | 0.861 | 1.506 | 0.90 | 0.088 | 0.55 | 0.130 |
+
+The team's spike label is predicted with AUC 0.59 by the exported network (0.55 with the usual level alone). On the 8 patients with stress data, adding stress makes it worse (AUC "worse" 0.62 → 0.51).
 
 What this means:
 - **The usual level does most of the work.** The error drops from 1.52 to 0.88 points. It also improves as the person reports: 1.01 points with 1–3 days, 0.75 with 8–14 days.
@@ -118,6 +131,7 @@ What this means:
 - **"Worse than your usual" is hard.** AUC is 0.63, and the probabilities barely beat the base rate. Day-to-day ups and downs are mostly unpredictable with these data. The app should say so ("usual day expected"), not invent reasons.
 - **The network beats ridge** by a small, consistent margin in NLL (its per-person spread) and in the "worse" AUC. Activation and size do not matter (tanh, ReLU, 16 and 32-16 are all within noise).
 - **Adding sleep, steps, weather or wristband values makes it slightly worse.** They are noise at the population level, so they go into the personal adapter instead. That matches the two-level weights proposed in the data notes: global weights (≈ 0 here) and personal ones.
+- **The master table (profile, deviations, stress) does not improve it either.** Stress and walk overload are within noise; the profile and the full set make it worse (more inputs than signal for 79 people). The exported model stays the same. What changed is the adapter: its factors are now exactly what the app collects (activity 0–3 and stress 0–10 from the daily log, instead of wristband steps).
 - **Personal adapter.** On the real 14 days it learns nothing and changes nothing (MAE 0.847 → 0.847). When each patient is given a made-up heat sensitivity (SD 0.5 point per 5 °C), it lowers the error from 1.13 to 1.03, and with a wider prior to 0.93. The mechanism works, and `ml.daily.tests` checks it. It needs longer real data to have something to learn.
 
 ## Limitations and open questions
@@ -125,9 +139,9 @@ What this means:
 1. **14 days per person.** That is enough for the usual level, too short for personal reactions to heat or sleep. Once the app has months of data, re-estimate the adapter prior (`DYNAMIC_PRIOR_SD`), probably upwards.
 2. **Scale of the daily log.** The app stores `fatigue` 0–10, but the model uses the study's VAS 1–10, so the daily log should use 1–10. The study averages about 4 reports a day and the app takes one, which is noisier: either allow several quick reports or expect a slightly worse error.
 3. **Weather for a single point (Zurich)**, an approximation for everybody. In the app it will be the patient's own city.
-4. **Clinical profile not joined.** These tables come from the same study as the visits table (start dates match visit dates), but the IDs differ (`user_id` names vs numbers). With the `user_id ↔ ID` table from the clinical file, EDSS / MS type could be added. It would mainly help the first days, before the usual level is known.
+4. **Profile.** With the master table the profile is joined, and it does not help the next-day prediction (see above). It still matters for the professional summary and for the weeks-level profile model.
 5. **Thresholds** (`high` ≥ 6, `worse` = +1, alert probabilities) are a first proposal to validate with the clinical team.
-6. `stress.csv` and `tiredness.csv` (subjective vs measured) are not used yet.
+6. **Self-reported stress** exists for only 12 people, so the network does not use it; each patient's own sensitivity to stress is learned by the adapter from the app's daily log. `tiredness` was left out by the team: it correlates +0.88 with the fatigue VAS of the same minute, so it adds nothing (and supports a single fatigue question in the 30-second log).
 
 ---
 
