@@ -140,9 +140,15 @@ def cross_validate(days, spec, folds=C.CV['folds'], repeats=C.CV['repeats'], see
     return out
 
 
-def metrics(pred, patients_only=True):
-    """Point and probability metrics. Probabilities of each event from the logistic distribution."""
+SPIKE_CUT = 1.2     # the team's spike: tomorrow >= the person's level + 1.2
+
+
+def metrics(pred, patients_only=True, people=None):
+    """Point and probability metrics. Probabilities of each event from the logistic distribution.
+    people: only these user_ids (e.g. the ones with self-reported stress)."""
     p = pred[pred['patient'] == 1] if patients_only else pred
+    if people is not None:
+        p = p[p[C.ID_COL].isin(people)]
     y, mu, s = p['target'].to_numpy(), p['expected'].to_numpy(), p['spread'].to_numpy()
     out = {'mae': np.abs(mu - y).mean(), 'rmse': math.sqrt(((mu - y) ** 2).mean()),
            'nll': _logistic_nll(y, mu, s).mean()}
@@ -156,15 +162,22 @@ def metrics(pred, patients_only=True):
         out[f'brier0_{name}'] = lab.mean() * (1 - lab.mean())      # always predicting the base rate
         out[f'rate_{name}'] = lab.mean()
         out[f'mean_p_{name}'] = prob.mean()
+    # the team's spike label (master table: tomorrow >= the person's median of the whole period + 1.2),
+    # scored with the causal probability of tomorrow >= usual level + 1.2
+    if 'spike_label' in p:
+        ok = p['spike_label'].notna().to_numpy()
+        lab = p['spike_label'].to_numpy()[ok].astype(int)
+        prob = 1 / (1 + np.exp(-(mu - p['base'].to_numpy() - SPIKE_CUT) / s))[ok]
+        out['auc_spike'] = roc_auc_score(lab, prob) if 0 < lab.sum() < len(lab) else np.nan
     for lo, hi in ((1, 3), (4, 7), (8, 14)):
         m = (p['day_index'] >= lo) & (p['day_index'] <= hi)
         out[f'mae_days_{lo}_{hi}'] = np.abs(mu - y)[m.to_numpy()].mean()
     return out
 
 
-def summarise(preds):
+def summarise(preds, people=None):
     """Mean and sd over the CV repeats."""
-    ms = pd.DataFrame([metrics(p) for p in preds])
+    ms = pd.DataFrame([metrics(p, people=people) for p in preds])
     return ms.mean(), ms.std()
 
 

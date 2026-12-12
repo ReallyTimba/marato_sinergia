@@ -37,7 +37,7 @@ def main():
 
     from app.prediction import service     # after initialize(): the service reads the same database
 
-    days = D.load_tables()
+    days = D.load_master()
     patients = days[days['category'] == C.PATIENT_CATEGORY]
     user = args.user or patients[C.ID_COL].iloc[0]
     g = days[days[C.ID_COL] == user]
