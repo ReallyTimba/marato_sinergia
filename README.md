@@ -245,8 +245,8 @@ See `CitySearch.search()` and `App._update_weather()`.
 
 ## Team
 
-**SinerGIA**: [ReallyTimba](https://github.com/ReallyTimba), [NilHidalgo](https://github.com/NilHidalgo),
-[rogerbofill](https://github.com/rogerbofill).
+**SinerGIA**: [ReallyTimba](https://github.com/ReallyTimba), [nilhima](https://github.com/nilhima),
+[rogerbofill](https://github.com/rogerbofill), [Deepwoods00](https://github.com/Deepwoods00).
 
 ## License
 
