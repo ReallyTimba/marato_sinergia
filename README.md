@@ -1,9 +1,10 @@
 # Demà, millor — hackathon base
 
 Base app for **bitsxLaMarató — "Demà, millor"**, built from [UVify](https://github.com/ReallyTimba/uvify)
-(same Flet stack, same look, same code structure). Right now it's just a weather app:
-pick a city → current weather, humidity, pressure, wind, sun times and a 3-day hourly forecast.
-Everything for the challenge is still to be built by the team.
+(same Flet stack, same look, same code structure). Tabs: **Home** (how the patient will probably feel
+tomorrow, with its reasons), **Log** (daily log, under 30 s) and **Settings**. The weather of the patient's
+city is downloaded in the background as an input of the model; it is never shown as such (CLAUDE.md:
+internal mechanic, no screen of its own).
 
 ## Run
 
@@ -20,7 +21,7 @@ Everyone should use the same Flet version (`flet==1.1.4`, pinned) — Flet's API
 ## Structure
 
 ```
-main.py                 App class: loading weather, filling widgets, navigation
+main.py                 App class: screens flow, navigation, background weather, prediction refresh
 app/
   config.py             app name, version, colours, DB path, consent purposes
   db_manager.py         Database (SQLite): settings row + data tables (log, weather, expenses, aids, consents)
@@ -101,10 +102,8 @@ Bump `CONSENT_VERSION` when the consent texts change: `consent_needed()` becomes
 Daily weather is saved only with the `weather_location` consent (`App._save_daily_weather()` in `main.py`).
 **Not done yet:** the data is not encrypted (SQLite is plain text) — see CLAUDE.md, section 8.7.
 
-**Use more weather data.** `weather.get_weather()` returns a plain dict. Add the variable to the
-request (`current` / `hourly` / `daily` params, names in the [Open-Meteo docs](https://open-meteo.com/en/docs))
-and to the returned dict. Past data: `ARCHIVE_URL` takes the same params plus `start_date` / `end_date`.
-For the model use `get_daily_weather(lat, lon)` (last days + tomorrow's forecast) and
+**Use more weather data.** The app only stores daily weather for the model (nothing is displayed).
+Use `get_daily_weather(lat, lon)` (last days + tomorrow's forecast) and
 `get_daily_history(lat, lon, start, end)` (archive since 1940): both return rows ready for
 `Database.save_day('daily_weather', **row)`. New daily variables go in `weather.DAILY_VARS` and `Database.TABLES`.
 Open-Meteo is CC BY 4.0: keep the source text in Settings.
@@ -127,7 +126,7 @@ async def load(self):
     data = await asyncio.to_thread(slow_function, arg1, arg2)   # runs in a thread
     self.status.value = data; self.page.update()                # back in the event loop
 ```
-See `CitySearch.search()` and `App.get_weather()`.
+See `CitySearch.search()` and `App._update_weather()`.
 
 ## What changed from UVify
 

@@ -1,5 +1,4 @@
 import asyncio
-import datetime
 import logging
 
 import flet as ft
@@ -10,15 +9,14 @@ from app.db_manager import Database
 Database.initialize()   # must run before the UI imports (ui_builder reads the language from the DB)
 
 from app.config import (
-    ACCENT, APP_NAME, BG_COLOR, BORDER_COLOR, BUTTON_BG, DIVIDER_COLOR,
-    NAV_INDICATOR_COLOR, PAGE_GRADIENT_COLORS, PANEL_BG_COLOR, SURFACE_COLOR,
-    TEMP_PILL_BG, TEMP_PILL_TEXT, WEATHER_PAST_DAYS, WIDGET_RADIUS,
+    ACCENT, APP_NAME, BG_COLOR, BUTTON_BG, PAGE_GRADIENT_COLORS, SURFACE_COLOR, WEATHER_PAST_DAYS,
+    WIDGET_RADIUS,
 )
 from app.translations import t
 from app.ui.ui_banners import ErrorBanner
 from app.ui import ui_builder
 from app.ui.ui_builder import UIBuilder
-from app.ui.ui_screens import ConsentScreen, LanguageScreen, LoadingScreen, NoConnectionScreen
+from app.ui.ui_screens import ConsentScreen, LanguageScreen
 from app import weather
 from app.prediction import service as prediction
 
@@ -46,7 +44,6 @@ class App:
 
         self.measure = Database.get_units()
         self.lang = Database.get_lang()
-        self.weather_data = None
         self._prediction_lock = asyncio.Lock()   # one prediction refresh at a time
         self._prediction_request = 0             # latest refresh request (debounce)
         self._prediction_day = None              # patient's day of the last refresh
@@ -61,35 +58,34 @@ class App:
     def _build_ui(self):
         ui_builder.lang = self.lang
         self.ui = UIBuilder(self, self.lang)
-        self.retry_button = ft.IconButton(ft.Icons.REFRESH, icon_size=35, icon_color=ACCENT,
-                                          on_click=lambda e: self.get_weather())
-        self.loading_screen = LoadingScreen(self, self.lang)
-        self.noconnection = NoConnectionScreen(self, self.retry_button, self.lang)
         self.consent_screen = ConsentScreen(self, on_complete=self._on_consent_complete, lang=self.lang)
         self.error_banner = ErrorBanner(self, self.lang)
 
-    # ------------------------------------------------------------------ weather
+    # ------------------------------------------------------------------ home
 
-    def get_weather(self, show_page=True):
+    def show_home(self):
+        """The home tab (the prediction) opens at once from the local data: nothing waits for the Internet."""
+        self.page.clean()
+        self.page.navigation_bar.visible = True
+        self.page.navigation_bar.selected_index = 0
+        self.page.add(self.ui.home_page)
+        self.page.update()
+        self.refresh_prediction()
+        self.update_weather()
+
+    # ------------------------------------------------------------------ weather (model input, never shown)
+
+    def update_weather(self):
+        """Download the daily weather of the user's city in the background, then refresh the prediction.
+        Weather is only an input of the model (CLAUDE.md: no screen of its own), so nothing waits for it
+        and nothing is shown if it fails: the prediction works with what is already stored."""
         coords = Database.get_coords()
-        if not coords:
-            self.reset_city()
-            return
-        # see CitySearch.search(): UI updates must happen in Flet's event loop
-        self.page.run_task(self._load_weather, coords, show_page)
+        if coords and Database.get_consent('weather_location'):
+            self.page.run_task(self._update_weather, coords)
 
-    async def _load_weather(self, coords, show_page):
-        if show_page:
-            self.loading_screen.show_loading()
-        try:
-            self.weather_data = await asyncio.to_thread(weather.get_weather, *coords, units=self.measure)
-        except requests.exceptions.RequestException:
-            self.noconnection.show_screen()
-            return
-        self.process_weather_data(self.weather_data, show_page)
-        await self._refresh_prediction()                 # with the weather already stored (offline-safe)
+    async def _update_weather(self, coords):
         if await self._save_daily_weather(coords):
-            await self._refresh_prediction()             # again with today's forecast (heat factor, alerts)
+            await self._refresh_prediction()             # with today's forecast (heat factor, alerts)
 
     async def _save_daily_weather(self, coords):
         """Store recent daily weather + tomorrow's forecast for the model. Returns True if saved.
@@ -139,88 +135,12 @@ class App:
         self.page.navigation_bar.selected_index = pages.index(self.ui.log_page)
         self.navigate(e)
 
-    def process_weather_data(self, data, show_page=True):
-        degrees = ' °C' if self.measure == 'metric' else ' °F'
-        velocity = ' km/h' if self.measure == 'metric' else ' mph'
-
-        # General
-        icon_name, descr_key = weather.describe(data['code'])
-        self.ui.weather_icon.icon = getattr(ft.Icons, icon_name)
-        self.ui.weather_descr.value = t(descr_key, self.lang)
-        self.ui.act_temp.value = f"{round(data['temp'])}{degrees}"
-        self.ui.localtime.value = data['local_time']
-
-        self.ui.humidity.value = f"{round(data['humidity'])} %"
-        self.ui.pressure.value = f"{round(data['pressure'])} hPa"
-        self.ui.wind_vel.value = f"{data['wind']}{velocity}"
-
-        self.ui.sunrise_time.value = data['sunrise']
-        self.ui.sunset_time.value = data['sunset']
-
-        self.ui.user_city.value = Database.get_city()
-
-        # Hourly forecast panels (one per day)
-        self.ui.forecast.controls = [self._forecast_panel(day, degrees) for day in data['days']]
-
-        if show_page:
-            self.page.clean()
-            self.page.navigation_bar.visible = True
-            self.page.navigation_bar.selected_index = 0
-            self.page.add(self.ui.weather_page)
-        self.page.update()
-
-    def _forecast_panel(self, day, degrees):
-        date = datetime.date.fromisoformat(day['date'])
-        title = t('today', self.lang) if date == datetime.date.today() else t(date.strftime('%A').lower(), self.lang)
-
-        hours = [
-            ft.Column(
-                [
-                    ft.Text(h['time'], size=16, weight=ft.FontWeight.W_500, color=ft.Colors.WHITE_70),
-                    ft.Icon(getattr(ft.Icons, weather.describe(h['code'])[0]), size=36, color=ft.Colors.WHITE),
-                    ft.Container(
-                        ft.Text(f"{round(h['temp'])}°", size=17, color=TEMP_PILL_TEXT, weight=ft.FontWeight.W_700),
-                        bgcolor=TEMP_PILL_BG,
-                        border=ft.Border.all(1, BORDER_COLOR),
-                        border_radius=12,
-                        padding=ft.Padding(top=3, bottom=3, left=12, right=12),
-                    ),
-                ],
-                spacing=6,
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            )
-            for h in day['hours']
-        ]
-
-        return ft.ExpansionPanel(
-            header=ft.Container(
-                ft.ListTile(
-                    title=ft.Text(title, size=16, weight=ft.FontWeight.W_600, color=ft.Colors.WHITE),
-                    trailing=ft.Text(
-                        f"{round(day['t_min'])}° / {round(day['t_max'])}°",
-                        size=16, weight=ft.FontWeight.W_600, color=self.ui.icon_color,
-                    ),
-                ),
-                gradient=self.ui.widget_color,
-            ),
-            content=ft.Container(
-                ft.Row(hours, scroll=ft.ScrollMode.ADAPTIVE, spacing=20),
-                gradient=self.ui.widget_color,
-                border=ft.Border(top=ft.BorderSide(1, DIVIDER_COLOR)),
-                padding=15,
-            ),
-            bgcolor=PANEL_BG_COLOR,
-            splash_color=NAV_INDICATOR_COLOR,
-            highlight_color=NAV_INDICATOR_COLOR,
-            can_tap_header=True,
-        )
-
     # ------------------------------------------------------------------ city
 
     def set_city(self, city):
         """Called by the city search with {'name', 'region', 'country', 'lat', 'lon'}."""
         Database.set(city_set=city['name'], country_set=city['country'], lat=city['lat'], lon=city['lon'])
-        self.get_weather()
+        self.show_home()
 
     def get_started(self, e=None):
         # swap the "Start following" button for the city search
@@ -241,11 +161,13 @@ class App:
         Database.set(units=self.measure)
         self.ui.prediction_card.units = self.measure
         self.ui.units_text.value = f"{t('units', self.lang)}: {t(f'{self.measure}_units', self.lang)}"
-        self.get_weather(show_page=False)   # re-download with the new units, stay on Settings
+        self.refresh_prediction()           # the heat alert shows the temperature in the new units
         self.page.update()
 
     def change_consent(self, purpose, granted):
         Database.set_consent(purpose, granted)
+        if purpose == 'weather_location' and granted:
+            self.update_weather()
         self.page.update()
 
     def confirm_delete_personal_data(self, e=None):
@@ -293,7 +215,7 @@ class App:
             self.ui.refresh_consents()
         elif self.ui.nav_pages[i][3] is self.ui.log_page:
             self.ui.daily_logger.refresh()
-        elif self.ui.nav_pages[i][3] is self.ui.weather_page:
+        elif self.ui.nav_pages[i][3] is self.ui.home_page:
             self.refresh_prediction()      # back home: the card shows the latest log at once
         self.page.clean()
         self.page.add(self.ui.nav_pages[i][3])
@@ -311,7 +233,7 @@ class App:
         self.ui.units_text.value = f"{t('units', self.lang)}: {t(f'{self.measure}_units', self.lang)}"
 
         if Database.get_coords():
-            self.get_weather()
+            self.show_home()
         else:
             self.page.clean()
             self.page.add(self.ui.welcome_page)
