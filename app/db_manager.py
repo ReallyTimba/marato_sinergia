@@ -32,6 +32,7 @@ class Database:
         'units': "TEXT DEFAULT 'metric'",
         'lang': "TEXT DEFAULT 'ca'",
         'lang_selected': 'INTEGER DEFAULT 0',
+        'disease_type': "TEXT DEFAULT 'em'",  # 'em' | 'ela'
     }
 
     # Data tables. The first column is the key:
@@ -112,6 +113,21 @@ class Database:
             'amount': 'REAL',                # EUR per month, if granted
             'note': 'TEXT',
             'created_at': 'TEXT',
+            'updated_at': 'TEXT',
+        },
+        # EQ-5D-5L functional assessments (multiple rows allowed, e.g. same-day reassessment).
+        'eq5d_log': {
+            'id': 'INTEGER PRIMARY KEY',
+            'date': 'TEXT NOT NULL',
+            'mobility': 'INTEGER NOT NULL',
+            'self_care': 'INTEGER NOT NULL',
+            'usual_activities': 'INTEGER NOT NULL',
+            'pain': 'INTEGER NOT NULL',
+            'anxiety': 'INTEGER NOT NULL',
+            'profile': 'TEXT',               # 5-digit state code, e.g. '23221'
+            'utility': 'REAL',               # Spanish EQ-5D-5L utility index
+            'note': 'TEXT',
+            'created_at': 'TEXT',
         },
         # Consent history: every change is a new row (never updated), so we can show
         # when each consent was given or withdrawn. The current value is the latest row.
@@ -125,7 +141,7 @@ class Database:
     }
 
     # Tables with the patient's own data: emptied by delete_personal_data().
-    PERSONAL_TABLES = ('daily_log', 'daily_weather', 'predictions', 'expenses', 'aids')
+    PERSONAL_TABLES = ('daily_log', 'daily_weather', 'predictions', 'expenses', 'aids', 'eq5d_log')
 
     @classmethod
     def connect(cls):
@@ -157,6 +173,7 @@ class Database:
             cur.execute(f"CREATE TABLE IF NOT EXISTS {table} ({key} {key_type})")
             cls._add_missing_columns(cur, table, columns)
         cur.execute("CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses (date)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_eq5d_date ON eq5d_log (date)")
 
         db.commit()
         db.close()
@@ -262,6 +279,8 @@ class Database:
     def update(cls, table, row_id, **values):
         """Database.update('aids', 3, resolved_on='2026-12-12', status='granted')"""
         cls._check(table, values)
+        if 'updated_at' in cls.TABLES[table]:
+            values.setdefault('updated_at', _now())
         db = cls.connect()
         db.execute(f"UPDATE {table} SET {', '.join(f'{k} = ?' for k in values)} WHERE id = ?",
                    (*values.values(), row_id))

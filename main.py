@@ -175,6 +175,8 @@ class App:
             self.page.pop_dialog()
             Database.delete_personal_data()
             self.refresh_prediction()
+            if hasattr(self.ui, 'costs_page_obj'):
+                self.ui.costs_page_obj.refresh(update_page=False)
             done_dialog = ft.AlertDialog(
                 content=ft.Text(t('delete_data_done', self.lang)),
                 actions=[ft.TextButton(content=ft.Text('OK', color=ACCENT), on_click=lambda ev2: self.page.pop_dialog())],
@@ -219,6 +221,8 @@ class App:
             self.ui.daily_logger.refresh()
         elif self.ui.nav_pages[i][3] is self.ui.home_page:
             self.refresh_prediction()      # back home: the card shows the latest log at once
+        elif self.ui.nav_pages[i][3] is getattr(self.ui, 'costs_page', None):
+            self.ui.costs_page_obj.refresh(update_page=False)
         self.page.clean()
         self.page.add(self.ui.nav_pages[i][3])
         self.page.update()
