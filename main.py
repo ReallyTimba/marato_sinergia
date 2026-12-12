@@ -17,7 +17,7 @@ from app.ui.ui_banners import ErrorBanner
 from app.ui import ui_builder
 from app.ui.ui_builder import UIBuilder
 from app.ui.ui_screens import ConsentScreen, LanguageScreen
-from app import weather
+from app import encryption, weather
 from app.prediction import service as prediction
 
 
@@ -182,6 +182,8 @@ class App:
             Database.delete_personal_data()
             self.ui.refresh_home_gamification()
             self.refresh_prediction()
+            if hasattr(self.ui, 'costs_page_obj'):
+                self.ui.costs_page_obj.refresh(update_page=False)
             done_dialog = ft.AlertDialog(
                 content=ft.Text(t('delete_data_done', self.lang)),
                 actions=[ft.TextButton(content=ft.Text('OK', color=ACCENT), on_click=lambda ev2: self.page.pop_dialog())],
@@ -227,6 +229,8 @@ class App:
         elif self.ui.nav_pages[i][3] is self.ui.home_page:
             self.ui.refresh_home_gamification()
             self.refresh_prediction()      # back home: the card shows the latest log at once
+        elif self.ui.nav_pages[i][3] is getattr(self.ui, 'costs_page', None):
+            self.ui.costs_page_obj.refresh(update_page=False)
         self.page.clean()
         self.page.add(self.ui.nav_pages[i][3])
         self.page.update()
@@ -250,8 +254,20 @@ class App:
             self.page.update()
 
 
-def main(page: ft.Page):
-    App(page)
+async def main(page: ft.Page):
+    # The health data is encrypted: its key comes from the secure storage, before anything reads it.
+    try:
+        status = await encryption.load_key()
+    except encryption.KeyUnavailableError:
+        lang = Database.get_lang()
+        page.bgcolor = BG_COLOR
+        page.add(ft.SafeArea(ft.Container(
+            ft.Text(t('db_key_unavailable', lang), size=16, color=ft.Colors.WHITE, text_align=ft.TextAlign.CENTER),
+            padding=30, alignment=ft.Alignment.CENTER, expand=True), expand=True))
+        return
+    app = App(page)
+    if status == 'reset' and hasattr(app, 'error_banner'):
+        app.error_banner.show(t('db_locked', app.lang))
 
 
 if __name__ == '__main__':

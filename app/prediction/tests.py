@@ -10,9 +10,11 @@ import tempfile
 import time
 
 from app.db_manager import Database
+from app.encryption import Cipher
 
 Database.DB_FILE = os.path.join(tempfile.mkdtemp(), 'test.db1')
 Database.initialize()
+Database.set_cipher(Cipher.generate())     # the health tables are encrypted: a throwaway key for the tests
 
 from app.prediction import service                    # noqa: E402  (after the temporary DB is set)
 from app.translations import TRANSLATIONS              # noqa: E402

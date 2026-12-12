@@ -7,6 +7,7 @@ from app.config import (
     SWITCH_ACTIVE, SWITCH_INACTIVE,
 )
 from app import gamification
+from app.costs.page import CostsPage
 from app.db_manager import Database
 from app.translations import t
 from app.ui.city_search import CitySearch
@@ -73,7 +74,6 @@ class UIBuilder:
     def _build_widgets(self):
 
         self.widget_color = make_card_gradient()
-        self.icon_color = ICON_COLOR
 
         self.city_search = CitySearch(self.app, on_select=self.app.set_city, lang=lang)
 
@@ -293,10 +293,15 @@ class UIBuilder:
             expand=True,
         )
 
+        self.costs_page_obj = CostsPage(self.app, lang)
+        self.costs_page = self.costs_page_obj.control
+
     def refresh_consents(self):
         consents = Database.get_consents()
         for purpose, switch in self.consent_switches.items():
             switch.value = consents.get(purpose, False)
+        if hasattr(self, 'costs_page_obj'):
+            self.costs_page_obj.refresh(update_page=False)
 
     def refresh_home_gamification(self):
         logged = gamification.logged_dates()
@@ -318,6 +323,7 @@ class UIBuilder:
             ('home_nav', ft.Icons.HOME_OUTLINED, ft.Icons.HOME, self.home_page),       # first: App.show_home()
             ('log_nav', ft.Icons.EDIT_NOTE_OUTLINED, ft.Icons.EDIT_NOTE, self.log_page),
             ('evolution_nav', ft.Icons.INSIGHTS_OUTLINED, ft.Icons.INSIGHTS, self.evolution_page),
+            ('costs_nav', ft.Icons.VOLUNTEER_ACTIVISM_OUTLINED, ft.Icons.VOLUNTEER_ACTIVISM, self.costs_page),
             ('settings', ft.Icons.SETTINGS_OUTLINED, ft.Icons.SETTINGS_SHARP, self.settings_page),
         ]
 

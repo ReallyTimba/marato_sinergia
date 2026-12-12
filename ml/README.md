@@ -21,7 +21,8 @@ ml/.venv/bin/python -m ml.daily.compare    # models compared   -> ml/reports/dai
 ml/.venv/bin/python -m ml.daily.train      # final model -> app/prediction/daily_model.json + ml/reports/daily_training.png
 ml/.venv/bin/python -m ml.daily.tests      # checks of the runtime the app uses
 ml/.venv/bin/python -m ml.daily.demo       # one patient day by day, as the app would show it
-ml/.venv/bin/python -m ml.daily.seed_app   # fill the app's local DB with 14 real days of a patient (dev / demo)
+ml/.venv/bin/python -m ml.daily.seed_app   # fill the app's local DB with 14 real days of a study patient (dev)
+venv/bin/python -m ml.daily.seed_app --fictitious   # 30 days of the fictitious patient (public demos, no study data)
 
 # profile model (FSMC)
 ml/.venv/bin/python -m ml.compare    # -> ml/reports/comparison.md   (~40 s)
