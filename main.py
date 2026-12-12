@@ -17,7 +17,7 @@ from app.ui.ui_banners import ErrorBanner
 from app.ui import ui_builder
 from app.ui.ui_builder import UIBuilder
 from app.ui.ui_screens import ConsentScreen, LanguageScreen
-from app import weather
+from app import encryption, weather
 from app.prediction import service as prediction
 
 
@@ -246,8 +246,20 @@ class App:
             self.page.update()
 
 
-def main(page: ft.Page):
-    App(page)
+async def main(page: ft.Page):
+    # The health data is encrypted: its key comes from the secure storage, before anything reads it.
+    try:
+        status = await encryption.load_key()
+    except encryption.KeyUnavailableError:
+        lang = Database.get_lang()
+        page.bgcolor = BG_COLOR
+        page.add(ft.SafeArea(ft.Container(
+            ft.Text(t('db_key_unavailable', lang), size=16, color=ft.Colors.WHITE, text_align=ft.TextAlign.CENTER),
+            padding=30, alignment=ft.Alignment.CENTER, expand=True), expand=True))
+        return
+    app = App(page)
+    if status == 'reset' and hasattr(app, 'error_banner'):
+        app.error_banner.show(t('db_locked', app.lang))
 
 
 if __name__ == '__main__':
