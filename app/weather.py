@@ -1,8 +1,8 @@
 """Weather from Open-Meteo (https://open-meteo.com/en/docs) — free, no API key.
 
-Replaces weatherapi.com from UVify. The UI never reads the raw JSON:
-get_weather() returns a simple dict, so if you need a new variable
-(e.g. precipitation), add it to the request params and to the dict below.
+Only two things are used: the city search, and the daily weather the prediction model reads
+(get_daily_weather / get_daily_history -> rows of the daily_weather table). Weather is an input of the
+model, never shown on its own (CLAUDE.md: internal mechanic, no screen of its own).
 """
 import datetime
 
@@ -35,47 +35,6 @@ def search_city(name, lang='ca', count=5):
         }
         for x in r.json().get('results', [])
     ]
-
-
-def get_weather(lat, lon, units='metric', days=3):
-    r = session.get(FORECAST_URL, params={
-        'latitude': lat,
-        'longitude': lon,
-        'timezone': 'auto',
-        'forecast_days': days,
-        'current': 'temperature_2m,relative_humidity_2m,surface_pressure,weather_code,wind_speed_10m,is_day',
-        'hourly': 'temperature_2m,weather_code',
-        'daily': 'sunrise,sunset,temperature_2m_max,temperature_2m_min',
-        'temperature_unit': 'fahrenheit' if units == 'imperial' else 'celsius',
-        'wind_speed_unit': 'mph' if units == 'imperial' else 'kmh',
-    }, timeout=HTTP_TIMEOUT)
-    r.raise_for_status()
-    data = r.json()
-    cur, hourly, daily = data['current'], data['hourly'], data['daily']
-
-    return {
-        'temp': cur['temperature_2m'],
-        'humidity': cur['relative_humidity_2m'],
-        'pressure': cur['surface_pressure'],
-        'wind': cur['wind_speed_10m'],
-        'code': cur['weather_code'],
-        'is_day': cur['is_day'],
-        'local_time': cur['time'][11:16],          # 'YYYY-MM-DDTHH:MM' -> 'HH:MM'
-        'sunrise': daily['sunrise'][0][11:16],
-        'sunset': daily['sunset'][0][11:16],
-        'days': [
-            {
-                'date': daily['time'][i],
-                't_max': daily['temperature_2m_max'][i],
-                't_min': daily['temperature_2m_min'][i],
-                'hours': [
-                    {'time': hourly['time'][h][11:16], 'temp': hourly['temperature_2m'][h], 'code': hourly['weather_code'][h]}
-                    for h in range(len(hourly['time'])) if hourly['time'][h].startswith(daily['time'][i])
-                ],
-            }
-            for i in range(len(daily['time']))
-        ],
-    }
 
 
 # Daily values used by the model. Same names in FORECAST_URL and ARCHIVE_URL.
@@ -140,18 +99,3 @@ def get_daily_history(lat, lon, start_date, end_date):
     r.raise_for_status()
     return _parse_daily(r.json()['daily'])
 
-
-# WMO weather codes -> (icon name in ft.Icons, translation key)
-WEATHER_CODES = {
-    0: ('WB_SUNNY', 'wx_clear'), 1: ('WB_SUNNY', 'wx_clear'),
-    2: ('WB_CLOUDY', 'wx_cloudy'), 3: ('CLOUD', 'wx_overcast'),
-    45: ('FOGGY', 'wx_fog'), 48: ('FOGGY', 'wx_fog'),
-    **{c: ('GRAIN', 'wx_drizzle') for c in (51, 53, 55, 56, 57)},
-    **{c: ('UMBRELLA', 'wx_rain') for c in (61, 63, 65, 66, 67, 80, 81, 82)},
-    **{c: ('AC_UNIT', 'wx_snow') for c in (71, 73, 75, 77, 85, 86)},
-    **{c: ('THUNDERSTORM', 'wx_storm') for c in (95, 96, 99)},
-}
-
-
-def describe(code):
-    return WEATHER_CODES.get(code, ('CLOUD', 'wx_cloudy'))

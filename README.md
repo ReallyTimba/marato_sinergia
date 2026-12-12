@@ -26,7 +26,7 @@ main.py                 App class: screens flow, navigation, background weather,
 app/
   config.py             app name, version, colours, DB path, consent purposes
   db_manager.py         Database (SQLite): settings row + data tables (log, weather, expenses, aids, consents)
-  weather.py            Open-Meteo: search_city(), get_weather(), get_daily_weather(), get_daily_history() — no API key
+  weather.py            Open-Meteo, no API key: search_city() and the daily weather for the model (get_daily_weather(), get_daily_history())
   translations.py       t('key', lang) — en / es / ca
   evolution.py          data of the Progress tab: history, forecasts shown (predictions table), summary
   demo/demo_patient.json  fictitious patient shown on Progress until the user has logged a fatigue value
@@ -43,7 +43,7 @@ app/
     ui_evolution.py     EvolutionPage: Progress tab (charts and summary tiles)
     city_search.py      search field + list of results
     ui_dropdowns.py     LanguageSelector
-    ui_screens.py       LoadingScreen, NoConnectionScreen
+    ui_screens.py       ConsentScreen, LanguageScreen (first launch)
     ui_banners.py       ErrorBanner (banner.show('text'))
 assets/                 icon, wallpaper
 ml/                     training of the fatigue models (see ml/README.md); not needed to run the app
@@ -138,7 +138,7 @@ See `CitySearch.search()` and `App._update_weather()`.
 
 - **Removed:** UV index, skin colour, vitamin D, time till burn, SPF, advices, air quality,
   Torredembarra, googletrans, weatherapi.com and its API key, unused caching/calc files.
-- **Weather:** weatherapi → Open-Meteo (free, no key, has historical data); the UI gets a simple dict.
+- **Weather:** weatherapi → Open-Meteo (free, no key, has historical data). It is only an input of the prediction model now: the weather page, its widgets and the loading / no-connection screens are gone.
 - **City search:** finds cities typed in any language and shows a list with region and country.
 - **Files:** code moved into `app/` and `app/ui/`; colours and paths in `config.py`.
 - **Navigation:** tabs come from one list; no more hidden "Track" tab.
