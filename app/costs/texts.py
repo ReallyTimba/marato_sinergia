@@ -191,6 +191,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'report_direct_vs_care': 'Despesa directa: {direct} € · Cures familiars ({hours} h × {rate} €/h): {care} €',
         'report_basis_recorded': 'Base del càlcul: el teu ritme mensual registrat (~{monthly} €/mes ÷ 30,44 dies).',
         'report_basis_benchmark': 'Base del càlcul: referència de la fase actual (~{monthly} €/mes ÷ 30,44 dies, sense apunts propis encara).',
+        'report_benchmark_ref_note': 'Referència clínica en aquesta fase ({source}): ~{bench_monthly} €/mes (~{bench_261d} € en 261 dies d’espera).',
         'report_policy_comparison': 'Estimació a Catalunya: esperar 261 dies suposa ~{avg_eur} €, enfront de ~{goal_eur} € si es compleix el Pla Cura (60 dies) — estalvi familiar de {saved_eur} €.',
         'report_btn_copy': 'Copiar resum per a consulta',
         'report_copied_toast': 'Resum copiat al porta-retalls',
@@ -375,6 +376,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'report_direct_vs_care': 'Gasto directo: {direct} € · Cuidados familiares ({hours} h × {rate} €/h): {care} €',
         'report_basis_recorded': 'Base del cálculo: tu ritmo mensual registrado (~{monthly} €/mes ÷ 30,44 días).',
         'report_basis_benchmark': 'Base del cálculo: referencia de la etapa actual (~{monthly} €/mes ÷ 30,44 días, aún sin apuntes propios).',
+        'report_benchmark_ref_note': 'Referencia clínica en esta etapa ({source}): ~{bench_monthly} €/mes (~{bench_261d} € en 261 días de espera).',
         'report_policy_comparison': 'Estimación en Cataluña: esperar 261 días supone ~{avg_eur} €, frente a ~{goal_eur} € si se cumple el Pla Cura (60 días) — ahorro familiar de {saved_eur} €.',
         'report_btn_copy': 'Copiar resumen para consulta',
         'report_copied_toast': 'Resumen copiado al portapapeles',
@@ -559,6 +561,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'report_direct_vs_care': 'Out-of-pocket: {direct} € · Family care ({hours} h × {rate} €/h): {care} €',
         'report_basis_recorded': 'Calculation basis: your recorded monthly pace (~{monthly} €/mo ÷ 30.44 days).',
         'report_basis_benchmark': 'Calculation basis: current stage reference (~{monthly} €/mo ÷ 30.44 days, no personal entries yet).',
+        'report_benchmark_ref_note': 'Clinical stage reference ({source}): ~{bench_monthly} €/mo (~{bench_261d} € over a 261-day wait).',
         'report_policy_comparison': 'Catalonia benchmark: a 261-day wait represents ~{avg_eur} €, vs ~{goal_eur} € under the 60-day Pla Cura target — saving families {saved_eur} €.',
         'report_btn_copy': 'Copy summary for consultation',
         'report_copied_toast': 'Summary copied to clipboard',
@@ -626,4 +629,16 @@ def format_social_worker_report(snapshot: dict, lang: str = 'ca') -> str:
     )
     lines.append(f"• {basis_line}")
     lines.append(f"  - {policy_line}")
+    bm = snapshot.get('benchmark')
+    if not wait.get('using_benchmark_fallback', True) and bm:
+        bench_m = bm['benchmark_monthly_eur']
+        bench_261d = round((bench_m / 30.44) * 261, 2)
+        ref_line = ct(
+            'report_benchmark_ref_note',
+            lang,
+            source=ct(f"source_{bm['source_code']}", lang),
+            bench_monthly=f"{bench_m:.0f}",
+            bench_261d=f"{bench_261d:.0f}",
+        )
+        lines.append(f"  - {ref_line}")
     return '\n'.join(lines)

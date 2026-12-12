@@ -1371,7 +1371,29 @@ class CostsPage:
         ]
         
         rate_str = f"{wait.get('care_hourly_rate', LEGAL_CARE_HOURLY_EUR):.2f}"
-        basis_key = 'report_basis_benchmark' if wait.get('using_benchmark_fallback', True) else 'report_basis_recorded'
+        using_fallback = wait.get('using_benchmark_fallback', True)
+        basis_key = 'report_basis_benchmark' if using_fallback else 'report_basis_recorded'
+
+        bm = snap.get('benchmark')
+        ref_note_controls: list[ft.Control] = []
+        if not using_fallback and bm:
+            bench_m = bm['benchmark_monthly_eur']
+            bench_261d = round((bench_m / 30.44) * CATALONIA_AVG_WAIT_DAYS, 2)
+            ref_note_controls.append(
+                ft.Text(
+                    ct(
+                        'report_benchmark_ref_note',
+                        lang,
+                        source=ct(f"source_{bm['source_code']}", lang),
+                        bench_monthly=f"{bench_m:.0f}",
+                        bench_261d=f"{bench_261d:.0f}",
+                    ),
+                    size=11,
+                    color=ft.Colors.WHITE_54,
+                    italic=True,
+                )
+            )
+
         detail_controls.append(
             ft.Container(
                 padding=12,
@@ -1420,6 +1442,7 @@ class CostsPage:
                             size=12,
                             color=ft.Colors.WHITE_70,
                         ),
+                        *ref_note_controls, 
                     ],
                     spacing=4,
                 ),
