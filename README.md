@@ -33,6 +33,7 @@ app/
     ui_screens.py       LoadingScreen, NoConnectionScreen
     ui_banners.py       ErrorBanner (banner.show('text'))
 assets/                 icon, wallpaper
+ml/                     fatigue model, standalone for now (see ml/README.md)
 ```
 
 ## How to…
