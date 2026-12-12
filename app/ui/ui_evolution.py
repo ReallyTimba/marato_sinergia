@@ -40,7 +40,9 @@ class EvolutionPage:
         self.range_buttons = {n: self._range_button(n) for n in EVOLUTION_RANGES}
 
         self.avg_text = self._value_text()
-        self.trend_text = self._value_text()
+        # words ("Més baixa") are longer than numbers: smaller, so they fit one line in a phone-width tile
+        self.trend_text = ft.Text('–', size=15, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE,
+                                  text_align=ft.TextAlign.CENTER, no_wrap=True)
         self.peak_text = self._value_text()
         self.tiles = ft.Row(
             [
