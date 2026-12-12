@@ -97,6 +97,7 @@ TRANSLATIONS = {
         'pred_empty': 'Log how you feel today to get your first personal prediction.',
         'pred_disclaimer': 'Estimate based on your own records. It is not a diagnosis.',
         'pred_unavailable': 'The prediction is not available right now.',
+        'pred_log_today': 'Log today',
     },
 
     'es': {
@@ -188,6 +189,7 @@ TRANSLATIONS = {
         'pred_empty': 'Registra cómo te encuentras hoy para obtener tu primera predicción personal.',
         'pred_disclaimer': 'Estimación a partir de tus propios registros. No es un diagnóstico.',
         'pred_unavailable': 'La predicción no está disponible ahora mismo.',
+        'pred_log_today': 'Registrar hoy',
     },
 
     'ca': {
@@ -279,6 +281,7 @@ TRANSLATIONS = {
         'pred_empty': 'Registra com et trobes avui per obtenir la teva primera predicció personal.',
         'pred_disclaimer': 'Estimació a partir dels teus propis registres. No és un diagnòstic.',
         'pred_unavailable': 'La predicció no està disponible ara mateix.',
+        'pred_log_today': 'Registra avui',
     },
 }
 

@@ -160,7 +160,7 @@ class UIBuilder:
 
         # Fatigue prediction (filled by App.refresh_prediction(), hidden until then)
 
-        self.prediction_card = PredictionCard(lang, Database.get_units())
+        self.prediction_card = PredictionCard(lang, Database.get_units(), on_log=self.app.open_log)
 
         # Units switch
 

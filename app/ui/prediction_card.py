@@ -1,7 +1,7 @@
 """Home-screen card with the fatigue prediction (tomorrow, or today while today is not logged yet),
 its reasons and its alerts. It only displays the dict returned by app/prediction/service.py.
 
-    card = PredictionCard(lang, units)
+    card = PredictionCard(lang, units, on_log=app.open_log)
     page.add(card.control)          # hidden until the first show()
     card.show(view)                 # then page.update()
 
@@ -39,9 +39,10 @@ def _fmt(x, lang, sign=False):
 
 class PredictionCard:
 
-    def __init__(self, lang='ca', units='metric'):
+    def __init__(self, lang='ca', units='metric', on_log=None):
         self.lang = lang
         self.units = units
+        self.on_log = on_log
 
         self.title = ft.Text('', size=18, weight=ft.FontWeight.W_700, color=ft.Colors.WHITE)
         self.subtitle = ft.Text('', size=13, color=MUTED)
@@ -64,6 +65,13 @@ class PredictionCard:
                                            bgcolor='#26FFFFFF')
         self.learning = ft.Column([self.learning_text, self.learning_bar], spacing=4)
         self.message = ft.Text('', size=14, color=ft.Colors.WHITE)
+        # shown while today has no log yet: the prediction improves with today's answers
+        self.log_button = ft.OutlinedButton(
+            t('pred_log_today', lang), icon=ft.Icons.EDIT_NOTE, visible=False,
+            style=ft.ButtonStyle(color=ft.Colors.WHITE, side=ft.BorderSide(1, ICON_COLOR),
+                                 shape=ft.RoundedRectangleBorder(radius=12)),
+            on_click=on_log,
+        )
 
         self.prediction = ft.Column(
             [
@@ -92,7 +100,7 @@ class PredictionCard:
         )
         self.card = make_card(
             ft.Column(
-                [header, self.message, self.prediction, self.alerts, self.learning,
+                [header, self.message, self.prediction, self.alerts, self.learning, self.log_button,
                  ft.Text(t('pred_disclaimer', lang), size=11, color=ft.Colors.WHITE_60)],
                 spacing=10,
                 horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -149,6 +157,7 @@ class PredictionCard:
             self.message.value = t('pred_empty', self.lang)
             self.message.visible = True
             self.prediction.visible = self.learning.visible = False
+            self.log_button.visible = self.on_log is not None
             self._set_alerts(view.get('alerts', []))
             return
 
@@ -158,6 +167,7 @@ class PredictionCard:
         self.subtitle.value = t('pred_made_yesterday' if view['target'] == 'today' else 'pred_expected', lang)
         self.message.visible = False
         self.prediction.visible = True
+        self.log_button.visible = self.on_log is not None and view['target'] == 'today'
 
         self.value.value = _fmt(view['expected'], lang)
         self.level_icon.icon = icon
@@ -193,3 +203,4 @@ class PredictionCard:
         self.message.value = t('pred_unavailable', self.lang)
         self.message.visible = True
         self.prediction.visible = self.learning.visible = self.alerts.visible = False
+        self.log_button.visible = False

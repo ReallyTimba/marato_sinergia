@@ -48,7 +48,8 @@ class App:
         self.lang = Database.get_lang()
         self.weather_data = None
         self._prediction_lock = asyncio.Lock()   # one prediction refresh at a time
-        self._prediction_day = None              # date of the last refresh
+        self._prediction_request = 0             # latest refresh request (debounce)
+        self._prediction_day = None              # patient's day of the last refresh
         self.page.on_app_lifecycle_state_change = self._on_lifecycle_change
 
         self.language_screen = LanguageScreen(self, on_complete=self._on_language_complete, lang=self.lang)
@@ -104,14 +105,18 @@ class App:
 
     # ------------------------------------------------------------------ prediction
 
-    def refresh_prediction(self):
-        """Recompute the fatigue prediction card from the local data. Cheap (a few ms, off the UI thread):
-        call it after saving the daily log, so the card reflects the new day at once."""
-        self.page.run_task(self._refresh_prediction)
+    def refresh_prediction(self, delay=0.0):
+        """Recompute the fatigue prediction card from the local data. Cheap (a few ms, off the UI thread),
+        safe to call from any thread. With `delay`, it waits that many seconds and runs only if no newer
+        request came meanwhile: the daily log saves at every tap, but the card is computed once."""
+        self._prediction_request += 1
+        self.page.run_task(self._refresh_prediction, self._prediction_request, delay)
 
-    async def _refresh_prediction(self):
-        if not hasattr(self, 'ui'):
-            return
+    async def _refresh_prediction(self, request=None, delay=0.0):
+        if delay:
+            await asyncio.sleep(delay)
+        if not hasattr(self, 'ui') or (request is not None and request != self._prediction_request):
+            return      # not built yet, or a newer request will do it
         async with self._prediction_lock:
             try:
                 view = await asyncio.to_thread(prediction.refresh)
@@ -120,13 +125,19 @@ class App:
                 self.ui.prediction_card.show_unavailable()
             else:
                 self.ui.prediction_card.show(view)
-            self._prediction_day = datetime.date.today()
+            self._prediction_day = prediction.today()
             self.page.update()
 
     def _on_lifecycle_change(self, e):
         # back to the app on another day (e.g. opened yesterday evening): the card must move on
-        if e.state == ft.AppLifecycleState.RESUME and self._prediction_day not in (None, datetime.date.today()):
+        if e.state == ft.AppLifecycleState.RESUME and self._prediction_day not in (None, prediction.today()):
             self.refresh_prediction()
+
+    def open_log(self, e=None):
+        """Go to the daily log tab (button of the prediction card)."""
+        pages = [p for *_, p in self.ui.nav_pages]
+        self.page.navigation_bar.selected_index = pages.index(self.ui.log_page)
+        self.navigate(e)
 
     def process_weather_data(self, data, show_page=True):
         degrees = ' °C' if self.measure == 'metric' else ' °F'
@@ -282,6 +293,8 @@ class App:
             self.ui.refresh_consents()
         elif self.ui.nav_pages[i][3] is self.ui.log_page:
             self.ui.daily_logger.refresh()
+        elif self.ui.nav_pages[i][3] is self.ui.weather_page:
+            self.refresh_prediction()      # back home: the card shows the latest log at once
         self.page.clean()
         self.page.add(self.ui.nav_pages[i][3])
         self.page.update()

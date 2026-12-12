@@ -15,6 +15,7 @@ import datetime
 import json
 import threading
 
+from app.config import DAY_START_HOUR
 from app.db_manager import Database
 from app.prediction.runtime import DailyModel, PersonalAdapter, alerts, with_features
 
@@ -36,16 +37,22 @@ def get_model():
     return _model
 
 
+def today(now=None):
+    """The patient's current day: before DAY_START_HOUR it is still yesterday (same rule as the log screen)."""
+    now = now or datetime.datetime.now()
+    return (now - datetime.timedelta(hours=DAY_START_HOUR)).date()
+
+
 def _iso(d):
     return d.isoformat()
 
 
-def _adapter(model, stored, reported, today):
-    """Personal sensitivities from every past day that has both a prediction and a report."""
+def _adapter(model, stored, reported, until):
+    """Personal sensitivities from every past day (up to `until`) that has both a prediction and a report."""
     adapter = PersonalAdapter.new(model)
     for date in sorted(stored):
         row = stored[date]
-        if date <= today and date in reported and row['phi'] and row['population_sd']:
+        if date <= until and date in reported and row['phi'] and row['population_sd']:
             adapter.observe_phi(json.loads(row['phi']), row['population_expected'], row['population_sd'],
                                 reported[date])
     return adapter
@@ -119,14 +126,14 @@ def _view(target, date, row, rules):
     }
 
 
-def refresh(today=None):
+def refresh(day=None):
     """Compute and store tomorrow's prediction; return the view for the card.
     {'state': 'empty', 'alerts': [...]} when there is nothing recent to predict from."""
     model = get_model()
     rules = model.spec['alerts']
-    today = today or datetime.date.today()
-    t_iso, tom_iso = _iso(today), _iso(today + datetime.timedelta(days=1))
-    first = _iso(today - datetime.timedelta(days=ADAPTER_DAYS))
+    day = day or today()
+    t_iso, tom_iso = _iso(day), _iso(day + datetime.timedelta(days=1))
+    first = _iso(day - datetime.timedelta(days=ADAPTER_DAYS))
 
     log = Database.get_rows('daily_log', start=first, end=t_iso)
     stored = {r['date']: r for r in Database.get_rows('predictions', start=first, end=tom_iso)}
@@ -137,7 +144,7 @@ def refresh(today=None):
     # A symptom lasting more than 24 h must reach the patient at once, whatever else is shown.
     relapse = [RELAPSE] if today_row and today_row.get('symptoms_over_24h') else []
 
-    window_first = _iso(today - datetime.timedelta(days=model.history['window_days'] - 1))
+    window_first = _iso(day - datetime.timedelta(days=model.history['window_days'] - 1))
     recent = [r for r in log if r['date'] >= window_first]
     if not any(r['date'] in reported for r in recent):
         return {'state': 'empty', 'alerts': relapse}

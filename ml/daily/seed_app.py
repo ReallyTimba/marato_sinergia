@@ -44,7 +44,7 @@ def main():
     if g.empty:
         raise SystemExit(f'unknown user {user!r}; patients: {", ".join(sorted(patients[C.ID_COL].unique()))}')
 
-    last = datetime.date.today() - datetime.timedelta(days=args.until == 'yesterday')
+    last = service.today() - datetime.timedelta(days=args.until == 'yesterday')
     shift = last - datetime.date.fromisoformat(g[C.DATE_COL].iloc[-1])
     for _, r in g.iterrows():
         date = datetime.date.fromisoformat(r[C.DATE_COL]) + shift
@@ -52,7 +52,7 @@ def main():
         Database.save_day('daily_log', date.isoformat(), fatigue=int(round(r[C.TODAY])),
                           sleep_hours=None if math.isnan(sleep) else round(sleep * 2) / 2)
         service.refresh(date)
-    view = service.refresh(datetime.date.today())
+    view = service.refresh()
     print(f'{len(g)} days of {user} written to {Database.DB_FILE} (last day {last}).')
     print('card:', {k: view.get(k) for k in ('target', 'expected', 'usual', 'level', 'p_high', 'reasons', 'alerts')})
 

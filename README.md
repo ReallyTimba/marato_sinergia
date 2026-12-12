@@ -33,6 +33,7 @@ app/
   ui/
     ui_builder.py       UIBuilder: all widgets and pages + navigation bar
     prediction_card.py  PredictionCard: fatigue prediction, reasons and alerts (top of the home tab)
+    ui_dailylogger.py   DailyLogger: daily log tab (every answer saved at once)
     city_search.py      search field + list of results
     ui_dropdowns.py     LanguageSelector
     ui_screens.py       LoadingScreen, NoConnectionScreen
@@ -77,13 +78,15 @@ Database.get_rows('aids', date_column='applied_on')
 ```
 Dates are `'YYYY-MM-DD'` strings. `daily_weather` is always metric (°C, hPa), whatever units the UI shows.
 
-**Update the fatigue prediction.** After saving the daily log, call `self.app.refresh_prediction()`:
-it recomputes the home card from the local data in a few milliseconds, off the UI thread (it also runs
-on start and after the weather download). The card shows tomorrow's prediction, or today's (made
-yesterday evening) while today has no fatigue value yet. A `symptoms_over_24h=1` in today's log shows
-the "contact your clinical team" alert at once. The model reads `date`, `fatigue` (1-10), `sleep_hours`
-and, if added, `steps` from `daily_log`. To try it without the log screen:
-`ml/.venv/bin/python -m ml.daily.seed_app` writes 14 real days of a study patient into the local database.
+**Update the fatigue prediction.** `self.app.refresh_prediction()` recomputes the home card from the local
+data in a few milliseconds, off the UI thread. It runs on start, after the weather download, when coming
+back to the home tab and, debounced (`delay=1.0`), after every answer of the daily log screen. The card
+shows tomorrow's prediction, or today's (made yesterday evening) with a "Log today" button while today has
+no fatigue value yet. A `symptoms_over_24h=1` in today's log shows the "contact your clinical team" alert
+at once. The patient's day starts at `DAY_START_HOUR` (4 a.m., `config.py`) for both the log and the
+prediction. The model reads `date`, `fatigue` (1-10), `sleep_hours` and, if added, `steps` from `daily_log`.
+For a demo: `ml/.venv/bin/python -m ml.daily.seed_app` writes 14 real days of a study patient into the
+local database.
 
 **Consents.** Purposes are in `CONSENT_PURPOSES` (`config.py`): `health_data` is required; `weather_location`,
 `share_professional` and `research` are optional. Every answer is stored as a new row (history).

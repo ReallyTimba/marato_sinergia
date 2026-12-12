@@ -110,6 +110,46 @@ def main():
     check('delete personal data -> predictions gone, card empty',
           not Database.get_rows('predictions') and service.refresh(day(365))['state'] == 'empty')
 
+    print('patient day')
+    check('before 4 a.m. it is still the previous day (same rule as the log screen)',
+          service.today(datetime.datetime(2026, 6, 2, 3, 59)) == datetime.date(2026, 6, 1)
+          and service.today(datetime.datetime(2026, 6, 2, 4, 0)) == datetime.date(2026, 6, 2))
+
+    print('log screen -> prediction')
+    try:
+        from app.ui.ui_dailylogger import DailyLogger
+    except ImportError:
+        print('  (flet not installed: log screen not checked)')
+    else:
+        class FakeApp:          # what DailyLogger uses of App
+            class page:
+                @staticmethod
+                def update():
+                    pass
+            requests = []
+
+            def refresh_prediction(self, delay=0.0):
+                self.requests.append(delay)
+
+        reset()
+        app = FakeApp()
+        logger = DailyLogger(app, 'ca')
+        logger.refresh()
+        logger.fields['fatigue'].value = 7
+        logger._on_change()
+        row = Database.get_day('daily_log', service.today().isoformat())
+        check(f"answer saved at once for the patient's day: fatigue={row['fatigue']}, unanswered sleep={row['sleep_hours']}",
+              row['fatigue'] == 7 and row['sleep_hours'] is None and row['stress'] is None)
+        check(f'the log asks for a debounced card refresh (delay {app.requests[-1]} s)', app.requests and app.requests[-1] > 0)
+        v = service.refresh()
+        check('the card then predicts tomorrow from that answer', v['state'] == 'ready' and v['target'] == 'tomorrow')
+        logger.fields['symptoms'].value = ['vision']
+        logger.fields['symptoms_over_24h'].value = True
+        logger._on_change()
+        check('symptom > 24 h on the log screen -> referral on the card',
+              service.refresh()['alerts'][0]['code'] == 'possible_relapse')
+        reset()
+
     print('card')
     try:
         from app.ui.prediction_card import PredictionCard
@@ -121,7 +161,7 @@ def main():
         views = [service.refresh(day(0)), service.refresh(day(1)), {'state': 'empty', 'alerts': []}]
         for lang in ('ca', 'es', 'en'):
             for units in ('metric', 'imperial'):
-                card = PredictionCard(lang, units)
+                card = PredictionCard(lang, units, on_log=lambda e: None)
                 for view in views:
                     card.show(view)
                 card.show_unavailable()
