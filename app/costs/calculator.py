@@ -12,6 +12,8 @@
       Grado III: 455.40 € (PECEF) ~ 747.25 € (PEVS/AP)
       Grado III+ (ELA 极重度, 加泰罗尼亚叠加): 9,859.00 € + 4,929.50 € = 14,788.50 €/月
 """
+from __future__ import annotations
+
 import datetime
 
 from app.costs.aids import CATALONIA_AVG_WAIT_DAYS, PLA_CURA_TARGET_DAYS
@@ -109,8 +111,6 @@ def summarize_expenses(
         else:
             # 显性真金白银支出（包括自费请护工填了 amount 的情况）
             direct_out_of_pocket += amt
-            if cat == 'care' and hrs > 0:
-                informal_care_hours += hrs
             by_category[cat] += amt
 
     informal_care_eur = round(informal_care_hours * care_hourly_rate, 2)

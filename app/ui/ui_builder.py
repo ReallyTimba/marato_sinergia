@@ -6,6 +6,7 @@ from app.config import (
     ICON_COLOR, NAV_INDICATOR_COLOR, SUN_ICON_COLOR, SURFACE_COLOR,
     SWITCH_ACTIVE, SWITCH_INACTIVE, WIDGET_RADIUS,
 )
+from app.costs.page import CostsPage
 from app.db_manager import Database
 from app.translations import t
 from app.ui.city_search import CitySearch
@@ -349,10 +350,15 @@ class UIBuilder:
             expand=True,
         )
 
+        self.costs_page_obj = CostsPage(self.app, lang)
+        self.costs_page = self.costs_page_obj.control
+
     def refresh_consents(self):
         consents = Database.get_consents()
         for purpose, switch in self.consent_switches.items():
             switch.value = consents.get(purpose, False)
+        if hasattr(self, 'costs_page_obj'):
+            self.costs_page_obj.refresh(update_page=False)
 
     # ---------------------------------------------------------------- navigation
 
@@ -361,6 +367,7 @@ class UIBuilder:
         # (label key, icon, selected icon, page). The order here = order in the bar.
         self.nav_pages = [
             ('weather_nav', ft.Icons.WB_SUNNY_OUTLINED, ft.Icons.SUNNY, self.weather_page),
+            ('costs_nav', ft.Icons.VOLUNTEER_ACTIVISM_OUTLINED, ft.Icons.VOLUNTEER_ACTIVISM, self.costs_page),
             ('settings', ft.Icons.SETTINGS_OUTLINED, ft.Icons.SETTINGS_SHARP, self.settings_page),
         ]
 

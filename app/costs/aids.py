@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import datetime
 
-from app.costs.eq5d import HIGH_FATIGUE_THRESHOLD
+from app.costs.eq5d import HIGH_FATIGUE_THRESHOLD, evaluate_eq5d
 
 PLA_CURA_TARGET_DAYS = 60
 LEGAL_MAX_WAIT_DAYS = 180
@@ -92,12 +92,81 @@ def summarize_aids(aids_rows: list[dict], today: str | None = None) -> dict:
     }
 
 
+def _check_post_grant_worsening(
+    eq5d_result: dict | None,
+    eq5d_history: list[dict] | None,
+    dep_aids: list[dict],
+) -> tuple[bool, list[str]]:
+    """
+    判断在依赖补助【获批之后】，患者是否又新做过更差的 EQ-5D 自评。
+    - 刚点“标记今日获批”时，尚无获批后的新自评 -> 返回 (False, [])，不误弹调级提醒；
+    - 获批后若再次自评且较获批时基线（或获批后首次自评）发生显著恶化 -> 返回 (True, worsened_dims)。
+    """
+    granted_deps = [a for a in dep_aids if a.get('status') == 'granted']
+    if not granted_deps or not eq5d_result:
+        return False, []
+
+    # 兼容未传 eq5d_history 的纯函数单测调用
+    if eq5d_history is None:
+        return bool(eq5d_result.get('worsened')), list(eq5d_result.get('worsened_dims') or [])
+
+    if not eq5d_history:
+        return False, []
+
+    latest_grant = max(
+        granted_deps,
+        key=lambda a: (
+            a.get('resolved_on') or a.get('applied_on') or '',
+            a.get('updated_at') or a.get('created_at') or '',
+            a.get('id') or 0,
+        ),
+    )
+    res_date = latest_grant.get('resolved_on') or latest_grant.get('applied_on') or ''
+    res_ts = latest_grant.get('updated_at') or latest_grant.get('created_at') or ''
+
+    def _is_after_grant(row: dict) -> bool:
+        eq_date = row.get('date') or ''
+        eq_ts = row.get('created_at') or ''
+        if res_date and eq_date:
+            if eq_date > res_date:
+                return True
+            if eq_date < res_date:
+                return False
+            # 同一天内（如路演现场演示）：比较精确时间戳
+            return bool(eq_ts and res_ts and eq_ts > res_ts)
+        return bool(eq_ts and res_ts and eq_ts > res_ts)
+
+    before_or_at = [r for r in eq5d_history if not _is_after_grant(r)]
+    after = [r for r in eq5d_history if _is_after_grant(r)]
+
+    if not after:
+        return False, []
+
+    latest_after = after[-1]
+    baselines: list[dict] = []
+    if before_or_at:
+        baselines.append(before_or_at[-1])
+    else:
+        if len(after) >= 2:
+            baselines.append(after[0])
+            if after[-2] is not after[0]:
+                baselines.append(after[-2])
+
+    for base in baselines:
+        cmp = evaluate_eq5d(latest_after, base)
+        if cmp['worsened']:
+            return True, cmp['worsened_dims']
+
+    return False, []
+
+
 def get_aid_recommendations(
     eq5d_result: dict | None,
     aids_rows: list[dict],
     disease_type: str = 'em',
     recent_daily_logs: list[dict] | None = None,
     today: str | None = None,
+    eq5d_history: list[dict] | None = None,
 ) -> list[dict]:
     """
     核心补助顾问引擎：判断【何时申请】、【申请哪种】、【是否需要调级或催办】。
@@ -117,6 +186,7 @@ def get_aid_recommendations(
     ]
     has_dependency = len(dep_aids) > 0
     has_granted_dependency = any(a.get('status') == 'granted' for a in dep_aids)
+    has_pending_dependency = any(a.get('status') == 'pending' for a in dep_aids)
 
     # 检查近期日常打卡是否有持续高疲劳（>= HIGH_FATIGUE_THRESHOLD 分的天数 >= 5 天）
     high_fatigue_recently = False
@@ -169,12 +239,17 @@ def get_aid_recommendations(
         # --- 规则 3：依赖护理补助 (Ley de Dependencia) 提前量预警 ---
         if not has_dependency and disease != 'ela':
             if adl_impact >= 3 or severity in ('moderate', 'severe'):
-                # 行动或洗澡穿衣已达中重度困难 -> 立即正式提交申请
+                # 行动或洗澡穿衣已达中重度困难（或整体受限达中重度）-> 立即正式提交申请
+                primary_reason = (
+                    f'adl_limitation_level_{adl_impact}'
+                    if adl_impact >= 3
+                    else f'eq5d_severity_{severity}'
+                )
                 recs.append({
                     'code': 'apply_dependency_now',
                     'level': 'high',
                     'because': [
-                        f'adl_limitation_level_{adl_impact}',
+                        primary_reason,
                         'catalonia_avg_wait_261_days',
                     ],
                 })
@@ -189,10 +264,11 @@ def get_aid_recommendations(
                     ],
                 })
 
-        # --- 规则 4：已获批依赖补助，但状态恶化 -> 建议申请等级上调 (Revisió de grau) ---
-        if has_granted_dependency and (worsened or severity == 'severe'):
-            reasons = ['eq5d_worsened_clinically'] if worsened else ['severe_functional_limitation']
-            for dim in worsened_dims[:2]:
+        # --- 规则 4：已获批依赖补助后，新自评较获批时显著恶化（且未交新申请）-> 建议调级 (Revisió de grau) ---
+        post_worsened, post_dims = _check_post_grant_worsening(eq5d_result, eq5d_history, dep_aids)
+        if has_granted_dependency and not has_pending_dependency and post_worsened:
+            reasons = ['eq5d_worsened_clinically']
+            for dim in post_dims[:2]:
                 reasons.append(f'worsened_{dim}')
             recs.append({
                 'code': 'request_grade_revision',

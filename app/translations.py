@@ -67,6 +67,7 @@ TRANSLATIONS = {
         'lang_screen_title': 'Choose your language',
         'lang_screen_intro': 'Select your preferred language to get started. You can change it later in Settings.',
         'lang_continue': 'Continue',
+        'costs_nav': 'Support',
     },
 
     'es': {
@@ -128,6 +129,7 @@ TRANSLATIONS = {
         'lang_screen_title': 'Elige tu idioma',
         'lang_screen_intro': 'Selecciona tu idioma preferido para empezar. Podrás cambiarlo más adelante en Ajustes.',
         'lang_continue': 'Continuar',
+        'costs_nav': 'Ayudas',
     },
 
     'ca': {
@@ -189,6 +191,7 @@ TRANSLATIONS = {
         'lang_screen_title': 'Escull el teu idioma',
         'lang_screen_intro': 'Selecciona el teu idioma preferit per començar. El podràs canviar més endavant a Ajustos.',
         'lang_continue': 'Continua',
+        'costs_nav': 'Ajuts',
     },
 }
 

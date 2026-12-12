@@ -207,6 +207,8 @@ class App:
         def do_delete(ev):
             self.page.pop_dialog()
             Database.delete_personal_data()
+            if hasattr(self.ui, 'costs_page_obj'):
+                self.ui.costs_page_obj.refresh(update_page=False)
             done_dialog = ft.AlertDialog(
                 content=ft.Text(t('delete_data_done', self.lang)),
                 actions=[ft.TextButton(content=ft.Text('OK', color=ACCENT), on_click=lambda ev2: self.page.pop_dialog())],
@@ -245,6 +247,8 @@ class App:
         i = self.page.navigation_bar.selected_index
         if self.ui.nav_pages[i][3] is self.ui.settings_page:
             self.ui.refresh_consents()
+        elif self.ui.nav_pages[i][3] is getattr(self.ui, 'costs_page', None):
+            self.ui.costs_page_obj.refresh(update_page=False)
         self.page.clean()
         self.page.add(self.ui.nav_pages[i][3])
         self.page.update()
