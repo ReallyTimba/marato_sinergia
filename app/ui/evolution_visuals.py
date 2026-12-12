@@ -1,0 +1,58 @@
+"""Small visual components that go next to the numbers of the Evolution screen (plain Flet containers)."""
+import datetime
+
+import flet as ft
+
+LOW, MID, HIGH, EMPTY = '#4DD0C1', '#FFD166', '#FF8A80', '#26FFFFFF'
+
+
+def _text(value, size=13, color=ft.Colors.WHITE_70, **kwargs):
+    return ft.Text(value, size=size, color=color, **kwargs)
+
+
+def _track(segments, height=8):
+    """A bar made of (share, colour) segments; shares are relative weights."""
+    return ft.Row([ft.Container(expand=int(share * 100), height=height, bgcolor=color)
+                   for share, color in segments if int(share * 100) > 0], spacing=0)
+
+
+def meter(label, shown, value, top, color=LOW):
+    """Label and number, with a bar showing `value` out of `top` (empty if there is no value)."""
+    share = 0 if value is None or not top else max(0, min(1, value / top))
+    bar = _track([(share, color), (1 - share, EMPTY)])
+    return ft.Column([ft.Row([_text(label, expand=True),
+                              _text(shown, 14, ft.Colors.WHITE, weight=ft.FontWeight.BOLD)]),
+                      ft.Container(bar, border_radius=4, clip_behavior=ft.ClipBehavior.HARD_EDGE)], spacing=3)
+
+
+def range_bar(low, high, mean, sd):
+    """The 1-10 scale: min-max band, mean ± SD band and a marker on the mean."""
+    sd = sd or 0
+    a, b = max(low, mean - sd), min(high, mean + sd)
+    wide, core = '#5599E6DC', '#B399E6DC'
+    marker = ft.Container(width=3, height=22, bgcolor=ft.Colors.WHITE)
+    left = _track([(low - 1, EMPTY), (a - low, wide), (mean - a, core)], 14)
+    right = _track([(b - mean, core), (high - b, wide), (10 - high, EMPTY)], 14)
+    left.expand, right.expand = max(1, int((mean - 1) * 100)), max(1, int((10 - mean) * 100))
+    ends = ft.Row([_text('1', 11), _text('10', 11)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
+    return ft.Column([ft.Row([left, marker, right], spacing=0), ends], spacing=2)
+
+
+def day_strip(rows, start, days, cut):
+    """One square per day, coloured by fatigue; a white outline marks a symptom lasting over 24 h."""
+    by_date = {r['date']: r for r in rows}
+    cells = []
+    for i in range(days):
+        day = start + datetime.timedelta(days=i)
+        row = by_date.get(day.isoformat(), {})
+        value = row.get('fatigue')
+        color = (EMPTY if value is None else HIGH if cut is not None and value >= cut
+                 else MID if value >= 4 else LOW)
+        cells.append(ft.Container(
+            width=12, height=12, border_radius=3, bgcolor=color,
+            border=ft.Border.all(2, ft.Colors.WHITE) if row.get('symptoms_over_24h') else None,
+            tooltip=f"{day:%d/%m}: {'–' if value is None else value}"))
+    ends = ft.Row([_text(f'{start:%d/%m}', 11),
+                   _text(f'{start + datetime.timedelta(days=days - 1):%d/%m}', 11)],
+                  alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
+    return ft.Column([ft.Row(cells, wrap=True, spacing=3, run_spacing=3), ends], spacing=4)

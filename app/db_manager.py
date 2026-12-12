@@ -18,7 +18,7 @@ class Database:
     `initialize()` creates missing tables and adds missing columns to existing
     databases automatically, so nobody on the team has to delete their data.db1.
 
-    PRIVACY: daily_log, expenses and aids are health data (GDPR special category).
+    PRIVACY: daily_log, predictions, expenses and aids are health data (GDPR special category).
     SQLite does not encrypt anything: encryption is still TODO (see CLAUDE.md, 8.7).
     """
     DB_FILE = DB_FILE
@@ -44,7 +44,7 @@ class Database:
         # Scales are a first guess: adjust them to the synthetic dataset when we get it.
         'daily_log': {
             'date': 'TEXT PRIMARY KEY',
-            'fatigue': 'INTEGER',            # 0 (none) .. 10 (worst)
+            'fatigue': 'INTEGER',            # 1 (none) .. 10 (extreme)
             'sleep_hours': 'REAL',
             'sleep_quality': 'INTEGER',      # 1 (very bad) .. 5 (very good)
             'stress': 'INTEGER',             # 0 .. 10
@@ -69,6 +69,27 @@ class Database:
             'daylight_hours': 'REAL',
             'precipitation': 'REAL',         # mm
             'is_forecast': 'INTEGER DEFAULT 0',
+            'updated_at': 'TEXT',
+        },
+        # What the app predicted for each day (written the day before by app/prediction/service.py).
+        # Kept so the patient and the professional see exactly what was shown, and so the personal
+        # sensitivities can be learned again at any time from (prediction, reported fatigue) pairs.
+        'predictions': {
+            'date': 'TEXT PRIMARY KEY',      # the day the prediction is for
+            'made_on': 'TEXT',               # the day it was computed (date - 1)
+            'expected': 'REAL',              # fatigue 1..10 shown to the patient (with personal sensitivities)
+            'sd': 'REAL',
+            'usual': 'REAL',                 # the patient's usual level at that moment
+            'p_high': 'REAL',
+            'p_worse': 'REAL',
+            'population_expected': 'REAL',   # before personal sensitivities (needed to learn them)
+            'population_sd': 'REAL',
+            'phi': 'TEXT',                   # JSON {factor: value} of the personal factors
+            'reasons': 'TEXT',               # JSON list shown as reasons
+            'alerts': 'TEXT',                # JSON list of alerts
+            'days': 'INTEGER',               # reported days the prediction was based on
+            'model_version': 'TEXT',
+            'created_at': 'TEXT',
             'updated_at': 'TEXT',
         },
         # Out-of-pocket expenses (hidden cost).
@@ -120,7 +141,7 @@ class Database:
     }
 
     # Tables with the patient's own data: emptied by delete_personal_data().
-    PERSONAL_TABLES = ('daily_log', 'daily_weather', 'expenses', 'aids', 'eq5d_log')
+    PERSONAL_TABLES = ('daily_log', 'daily_weather', 'predictions', 'expenses', 'aids', 'eq5d_log')
 
     @classmethod
     def connect(cls):
@@ -190,6 +211,30 @@ class Database:
     def save_day(cls, table, date, **values):
         """Create or update the row of one day, keeping the columns not given.
         Database.save_day('daily_log', '2026-12-12', fatigue=6, sleep_hours=5.5)"""
+        db = cls.connect()
+        db.execute(*cls._upsert(table, date, values))
+        db.commit()
+        db.close()
+
+    @classmethod
+    def save_days(cls, table, rows, **common):
+        """save_day() for many days in ONE transaction (one connection, one disk write): much faster on
+        phones than a save_day() per row. rows: dicts with 'date'; `common` is added to every row.
+        Database.save_days('daily_weather', days, lat=41.4, lon=2.2)"""
+        if not rows:
+            return
+        db = cls.connect()
+        try:
+            for row in rows:
+                values = {**row, **common}
+                db.execute(*cls._upsert(table, values.pop('date'), values))
+            db.commit()
+        finally:
+            db.close()
+
+    @classmethod
+    def _upsert(cls, table, date, values):
+        """(sql, params) that inserts or updates one day row."""
         cls._check(table, values)
         values = {k: v for k, v in values.items() if k != 'date'}
         cols = cls.TABLES[table]
@@ -200,14 +245,9 @@ class Database:
         names = ['date', *values]
         # on conflict keep created_at from the first save
         updates = ', '.join(f"{k} = excluded.{k}" for k in values if k != 'created_at') or 'date = date'
-        db = cls.connect()
-        db.execute(
-            f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join('?' * len(names))}) "
-            f"ON CONFLICT(date) DO UPDATE SET {updates}",
-            (str(date), *values.values()),
-        )
-        db.commit()
-        db.close()
+        sql = (f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join('?' * len(names))}) "
+               f"ON CONFLICT(date) DO UPDATE SET {updates}")
+        return sql, (str(date), *values.values())
 
     @classmethod
     def get_day(cls, table, date):

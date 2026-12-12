@@ -20,8 +20,6 @@ GRADIENT_COLORS = ['#134E78', '#157D6E']
 BORDER_COLOR = '#4D7ED9CE'
 DIVIDER_COLOR = '#387ED9CE'
 CARD_SHADOW_COLOR = '#45030D14'
-PANEL_BG_COLOR = '#146673'
-TEMP_PILL_BG = '#E6F8F5'
 TEMP_PILL_TEXT = '#0A2E3D'
 SWITCH_ACTIVE = '#24B09B'
 SWITCH_INACTIVE = '#2C4D63'
@@ -47,3 +45,12 @@ CONSENT_VERSION = '1'
 
 # How many past days of weather to keep in the DB when the app opens (max 92 for the forecast API).
 WEATHER_PAST_DAYS = 14
+
+# Evolution screen
+EVOLUTION_RANGES = (7, 14, 30)      # days offered in the range selector
+EVOLUTION_DEFAULT_RANGE = 14
+DEMO_PATIENT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'demo', 'demo_patient.json')
+# The next-day model and its "high fatigue" cut live in app/prediction/ (daily_model.json).
+# The patient's day starts at this hour, not at midnight: logging at 1 a.m. is still about the day that
+# just ended. Shared by the daily log screen and the prediction, so both always mean the same "today".
+DAY_START_HOUR = 4

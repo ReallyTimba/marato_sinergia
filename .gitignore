@@ -11,3 +11,5 @@ release/
 versions/
 *.jks
 .env
+.claude/
+docs/

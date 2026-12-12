@@ -1,17 +1,20 @@
 import flet as ft
 
 from app.config import (
-    ACCENT, APP_VERSION, BORDER_COLOR, BUTTON_BG,
+    APP_VERSION, BORDER_COLOR, BUTTON_BG,
     CONSENT_PURPOSES, CONTAINER_RADIUS, DIVIDER_COLOR,
-    ICON_COLOR, NAV_INDICATOR_COLOR, SUN_ICON_COLOR, SURFACE_COLOR,
-    SWITCH_ACTIVE, SWITCH_INACTIVE, WIDGET_RADIUS,
+    ICON_COLOR, NAV_INDICATOR_COLOR, SURFACE_COLOR,
+    SWITCH_ACTIVE, SWITCH_INACTIVE,
 )
 from app.costs.page import CostsPage
 from app.db_manager import Database
 from app.translations import t
 from app.ui.city_search import CitySearch
+from app.ui.prediction_card import PredictionCard
+from app.ui.ui_dailylogger import NAV_LABEL, DailyLogger
 from app.ui.ui_dropdowns import LanguageSelector
 from app.ui.ui_theme import make_card, make_card_border, make_card_gradient, make_card_shadow
+from app.ui.ui_evolution import EvolutionPage
 
 lang = Database.get_lang()
 
@@ -69,93 +72,13 @@ class UIBuilder:
     def _build_widgets(self):
 
         self.widget_color = make_card_gradient()
-        self.icon_color = ICON_COLOR
 
         self.city_search = CitySearch(self.app, on_select=self.app.set_city, lang=lang)
 
-        # General
+        # Fatigue prediction: the whole home screen (filled by App.refresh_prediction()).
+        # Weather is an internal input of the model (CLAUDE.md: no screen of its own), so it is not shown.
 
-        self.weather_descr = ft.Text('', size=13, color=ft.Colors.WHITE_70, text_align=ft.TextAlign.CENTER, max_lines=2)
-        self.weather_icon = ft.Icon(ft.Icons.WB_SUNNY, size=28, color=ICON_COLOR)
-        self.act_temp = ft.Text('', size=21, weight=ft.FontWeight.W_700, color=ft.Colors.WHITE)
-
-        self.general_data = self.widget(
-            ft.Column(
-                [
-                    ft.Row([self.weather_icon, self.act_temp], spacing=8, tight=True,
-                           vertical_alignment=ft.CrossAxisAlignment.CENTER),
-                    self.weather_descr,
-                ],
-                spacing=3,
-                alignment=ft.MainAxisAlignment.CENTER,
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            ),
-            height=90,
-            padding=8,
-        )
-
-        self.localtime = ft.Text('', size=21, weight=ft.FontWeight.W_700, color=ft.Colors.WHITE, text_align=ft.TextAlign.CENTER)
-        self.time_widget = self.widget(
-            ft.Column(
-                [ft.Text(t('current_time', lang), size=14, color=ft.Colors.WHITE_70, text_align=ft.TextAlign.CENTER), self.localtime],
-                spacing=2, alignment=ft.MainAxisAlignment.CENTER, horizontal_alignment=ft.CrossAxisAlignment.CENTER
-            ),
-            height=90,
-        )
-
-        # Humidity, pressure, wind
-
-        self.humidity = ft.Text('', size=19, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)
-        self.pressure = ft.Text('', size=19, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)
-        self.wind_vel = ft.Text('', size=19, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)
-
-        self.humidity_info = self.small_widget(ft.Icons.WATER_DROP, t('humidity', lang), self.humidity)
-        self.pressure_info = self.small_widget(ft.Icons.COMPRESS, t('pressure', lang), self.pressure)
-        self.wind_info = self.small_widget(ft.Icons.AIR, t('wind', lang), self.wind_vel)
-
-        # Sun
-
-        self.sunrise_time = ft.Text('', size=18, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)
-        self.sunset_time = ft.Text('', size=18, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)
-
-        self.sun_info = self.small_widget(
-            ft.Icons.WB_TWIGHLIGHT, t('sun', lang),
-            ft.Row(
-                [
-                    ft.Row([ft.Icon(ft.Icons.ARROW_UPWARD, size=16, color=SUN_ICON_COLOR), self.sunrise_time], spacing=2, tight=True,
-                           tooltip=t('sunrise', lang)),
-                    ft.Row([ft.Icon(ft.Icons.ARROW_DOWNWARD, size=16, color=ICON_COLOR), self.sunset_time], spacing=2, tight=True,
-                           tooltip=t('sunset', lang)),
-                ],
-                spacing=8,
-                alignment=ft.MainAxisAlignment.CENTER,
-            ),
-            icon_color=SUN_ICON_COLOR,
-        )
-
-        # Hourly forecast (was the UV forecast). Panels are created in App.process_weather_data()
-
-        self.forecast = ft.ExpansionPanelList(
-            expand_icon_color=ICON_COLOR,
-            divider_color=DIVIDER_COLOR,
-            elevation=0,
-            expanded_header_padding=0,
-            controls=[],
-        )
-
-        # City title
-
-        self.user_city = ft.Text('', color=ACCENT, size=19, weight=ft.FontWeight.W_600)
-        self.title_row_weather = ft.Container(
-            ft.Column(
-                [
-                    ft.Text(t('your_city', lang), size=13, color=ft.Colors.WHITE_70),
-                    ft.Row([self.user_city, ft.Icon(ft.Icons.EDIT_LOCATION_ALT, size=18, color=ACCENT)], spacing=6),
-                ],
-                spacing=2,
-            ),
-            on_click=lambda e: self.app.reset_city(e),
-        )
+        self.prediction_card = PredictionCard(lang, Database.get_units(), on_log=self.app.open_log)
 
         # Units switch
 
@@ -176,24 +99,6 @@ class UIBuilder:
                 width=CONTROL_WIDTH
             ),
         ], horizontal_alignment=ft.CrossAxisAlignment.CENTER)
-
-        self.main_col = ft.Column(  # ALL THE WEATHER INFO IS HERE
-            [
-                ft.Row([self.time_widget, self.general_data], spacing=GAP),
-                ft.Row([self.humidity_info, self.pressure_info], spacing=GAP),
-                ft.Container(
-                    self.forecast,
-                    border_radius=WIDGET_RADIUS,
-                    border=make_card_border(),
-                    shadow=make_card_shadow(),
-                    clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-                ),
-                ft.Row([self.wind_info, self.sun_info], spacing=GAP),
-            ],
-            spacing=GAP,
-            alignment=ft.MainAxisAlignment.START,
-            horizontal_alignment=ft.CrossAxisAlignment.START,
-        )
 
     # ---------------------------------------------------------------- pages
 
@@ -242,6 +147,9 @@ class UIBuilder:
                             text_align=ft.TextAlign.CENTER),
                     welcome_icon,
                     ft.Container(self.start_button),   # replaced by the city search after the click
+                    ft.Container(ft.Text(t('city_why', lang), size=14, color=ft.Colors.WHITE_70,
+                                         text_align=ft.TextAlign.CENTER),
+                                 width=CONTROL_WIDTH, padding=ft.Padding(top=16)),
                 ],
                 alignment=ft.MainAxisAlignment.START,
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -249,15 +157,14 @@ class UIBuilder:
             )
         )
 
-        self.weather_page = ft.Container(
-            ft.Column(
-                [ft.Container(self.title_row_weather, padding=ft.Padding(left=4, bottom=20, top=30)), self.main_col],
-                expand=True,
-                scroll=ft.ScrollMode.AUTO
-            ),
-            padding=20,
+        self.home_page = ft.Container(
+            ft.Column([self.prediction_card.control], expand=True, scroll=ft.ScrollMode.AUTO),
+            padding=ft.Padding(left=20, right=20, top=40, bottom=10),
             expand=True,
         )
+
+        self.daily_logger = DailyLogger(self.app, lang)
+        self.log_page = self.daily_logger.control
 
         ls = LanguageSelector(self.app)
         self.consent_switches = {}
@@ -296,6 +203,8 @@ class UIBuilder:
                     width=CONTROL_WIDTH,
                 )
             )
+        self.evolution = EvolutionPage(self, lang)
+        self.evolution_page = self.evolution.page
 
         self.settings_page = ft.Container(
             content=ft.Column(
@@ -366,14 +275,16 @@ class UIBuilder:
         # To add a tab: build the page in _build_pages() and add one line here
         # (label key, icon, selected icon, page). The order here = order in the bar.
         self.nav_pages = [
-            ('weather_nav', ft.Icons.WB_SUNNY_OUTLINED, ft.Icons.SUNNY, self.weather_page),
+            ('home_nav', ft.Icons.HOME_OUTLINED, ft.Icons.HOME, self.home_page),       # first: App.show_home()
+            ('log_nav', ft.Icons.EDIT_NOTE_OUTLINED, ft.Icons.EDIT_NOTE, self.log_page),
+            ('evolution_nav', ft.Icons.INSIGHTS_OUTLINED, ft.Icons.INSIGHTS, self.evolution_page),
             ('costs_nav', ft.Icons.VOLUNTEER_ACTIVISM_OUTLINED, ft.Icons.VOLUNTEER_ACTIVISM, self.costs_page),
             ('settings', ft.Icons.SETTINGS_OUTLINED, ft.Icons.SETTINGS_SHARP, self.settings_page),
         ]
 
         self.app.page.navigation_bar = ft.NavigationBar(
             destinations=[
-                ft.NavigationBarDestination(icon=icon, selected_icon=selected, label=t(label, lang))
+                ft.NavigationBarDestination(icon=icon, selected_icon=selected, label=NAV_LABEL.get(lang, NAV_LABEL['en']) if label == 'log_nav' else t(label, lang))
                 for label, icon, selected, _ in self.nav_pages
             ],
             on_change=lambda e: self.app.navigate(e),

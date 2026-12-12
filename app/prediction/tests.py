@@ -1,0 +1,247 @@
+"""Checks of the prediction service and card on a temporary database (the real one is not touched).
+
+    venv/bin/python -m app.prediction.tests
+"""
+import datetime
+import json
+import os
+import random
+import tempfile
+import time
+
+from app.db_manager import Database
+
+Database.DB_FILE = os.path.join(tempfile.mkdtemp(), 'test.db1')
+Database.initialize()
+
+from app.prediction import service                    # noqa: E402  (after the temporary DB is set)
+from app.translations import TRANSLATIONS              # noqa: E402
+
+D0 = datetime.date(2026, 6, 1)
+
+
+def check(name, cond):
+    print(f"  {'ok  ' if cond else 'FAIL'} {name}")
+    assert cond, name
+
+
+def day(i):
+    return D0 + datetime.timedelta(days=i)
+
+
+def reset():
+    Database.delete_personal_data()
+
+
+def main():
+    rnd = random.Random(0)
+
+    print('states')
+    reset()
+    v = service.refresh(day(0))
+    check('no data -> empty card', v == {'state': 'empty', 'alerts': []})
+
+    Database.save_day('daily_log', day(0).isoformat(), fatigue=5, sleep_hours=7)
+    v = service.refresh(day(0))
+    check(f"1 day logged -> prediction for tomorrow ({v.get('expected')}), still learning",
+          v['state'] == 'ready' and v['target'] == 'tomorrow' and v['date'] == day(1).isoformat() and v['learning'])
+    stored = Database.get_rows('predictions')
+    check('the prediction is stored for tomorrow', [r['date'] for r in stored] == [day(1).isoformat()])
+
+    v2 = service.refresh(day(1))
+    check("next morning, not logged yet -> shows today's prediction made yesterday",
+          v2['target'] == 'today' and v2['expected'] == v['expected'])
+
+    Database.save_day('daily_log', day(1).isoformat(), symptoms='vision', symptoms_over_24h=1)
+    v3 = service.refresh(day(1))
+    check('symptom > 24 h without a fatigue value -> referral shown at once',
+          v3['alerts'][0]['code'] == 'possible_relapse')
+    reset()
+    Database.save_day('daily_log', day(0).isoformat(), symptoms='vision', symptoms_over_24h=1)
+    check('... also when there is nothing to predict from',
+          service.refresh(day(0))['alerts'][0]['code'] == 'possible_relapse')
+
+    print('old data')
+    reset()
+    Database.save_day('daily_log', day(0).isoformat(), fatigue=7)
+    check('a single report 40 days ago -> empty (the usual level uses the last 28 days)',
+          service.refresh(day(40))['state'] == 'empty')
+
+    print('a heat-sensitive patient, 120 days')
+    reset()
+    temps = {}
+    for i in range(121):
+        t = 22 + 8 * rnd.uniform(-1, 1)
+        temps[i] = t
+        Database.save_day('daily_weather', day(i).isoformat(), t_max=t, humidity=70, pressure=965, daylight_hours=14)
+    for i in range(120):
+        if i > 0:     # fatigue rises 1 point per 5 °C above 20 °C, around a usual level of 4
+            f = 4 + (temps[i] - 20) / 5 + rnd.gauss(0, 0.6)
+            Database.save_day('daily_log', day(i).isoformat(), fatigue=round(min(10, max(1, f))), sleep_hours=7.5)
+        service.refresh(day(i))
+    Database.save_day('daily_weather', day(120).isoformat(), t_max=31, humidity=70, pressure=965, daylight_hours=14)
+    Database.save_day('daily_weather', day(119).isoformat(), t_max=24, humidity=70, pressure=965, daylight_hours=14)
+    v = service.refresh(day(119))
+    keys = [r['key'] for r in v['reasons']]
+    check(f"hot day ahead (31 °C) -> 'heat_up' among the reasons: {keys}", 'heat_up' in keys)
+    check(f"and the heat alert fires: {[a['code'] for a in v['alerts']]}",
+          any(a['code'] == 'heat_warning' for a in v['alerts']))
+
+    print('a stress-sensitive patient, 120 days (stress from the daily log, 0-10)')
+    reset()
+    stress = [rnd.randint(0, 10) for _ in range(121)]
+    for i in range(120):
+        # tomorrow's fatigue rises 1 point per 2 points of today's stress above 4 (what the model predicts from)
+        f = 4 + (stress[i - 1] - 4) / 2 + rnd.gauss(0, 0.6) if i else 4
+        Database.save_day('daily_log', day(i).isoformat(), fatigue=round(min(10, max(1, f))), stress=stress[i],
+                          activity=1, sleep_hours=7.5)
+        service.refresh(day(i))
+    Database.save_day('daily_log', day(119).isoformat(), fatigue=4, stress=10, activity=1, sleep_hours=7.5)
+    v = service.refresh(day(119))
+    keys = [r['key'] for r in v['reasons']]
+    check(f"very stressful day -> 'stress_up' among the reasons: {keys}", 'stress_up' in keys)
+
+    print('storage and speed')
+    before = {r['date']: r['updated_at'] for r in Database.get_rows('predictions')}
+    time.sleep(1.1)
+    service.refresh(day(119))
+    after = {r['date']: r['updated_at'] for r in Database.get_rows('predictions')}
+    check('refresh without changes writes nothing', before == after)
+    for i in range(121, 366):
+        Database.save_day('daily_log', day(i).isoformat(), fatigue=rnd.randint(2, 7), sleep_hours=7)
+    service.refresh(day(300))
+    runs = []
+    for _ in range(20):
+        t0 = time.perf_counter()
+        service.refresh(day(365))
+        runs.append(time.perf_counter() - t0)
+    ms = sorted(runs)[len(runs) // 2] * 1000
+    check(f'refresh with a year of data: {ms:.1f} ms (median of 20, this laptop)', ms < 100)
+    row = Database.get_rows('predictions')[-1]
+    check('stored row has its reasons, alerts and personal factors as JSON',
+          all(isinstance(json.loads(row[k]), (list, dict)) for k in ('reasons', 'alerts', 'phi')))
+    reset()
+    check('delete personal data -> predictions gone, card empty',
+          not Database.get_rows('predictions') and service.refresh(day(365))['state'] == 'empty')
+
+    print('patient day')
+    check('before 4 a.m. it is still the previous day (same rule as the log screen)',
+          service.today(datetime.datetime(2026, 6, 2, 3, 59)) == datetime.date(2026, 6, 1)
+          and service.today(datetime.datetime(2026, 6, 2, 4, 0)) == datetime.date(2026, 6, 2))
+
+    print('log screen -> prediction')
+    try:
+        from app.ui.ui_dailylogger import DailyLogger
+    except ImportError:
+        print('  (flet not installed: log screen not checked)')
+    else:
+        class FakeApp:          # what DailyLogger uses of App
+            class page:
+                @staticmethod
+                def update():
+                    pass
+            requests = []
+
+            def refresh_prediction(self, delay=0.0):
+                self.requests.append(delay)
+
+        reset()
+        app = FakeApp()
+        logger = DailyLogger(app, 'ca')
+        logger.refresh()
+        logger.fields['fatigue'].value = 7
+        logger._on_change()
+        row = Database.get_day('daily_log', service.today().isoformat())
+        check(f"answer saved at once for the patient's day: fatigue={row['fatigue']}, unanswered sleep={row['sleep_hours']}",
+              row['fatigue'] == 7 and row['sleep_hours'] is None and row['stress'] is None)
+        check(f'the log asks for a debounced card refresh (delay {app.requests[-1]} s)', app.requests and app.requests[-1] > 0)
+        v = service.refresh()
+        check('the card then predicts tomorrow from that answer', v['state'] == 'ready' and v['target'] == 'tomorrow')
+        logger.fields['symptoms'].value = ['vision']
+        logger.fields['symptoms_over_24h'].value = True
+        logger._on_change()
+        check('symptom > 24 h on the log screen -> referral on the card',
+              service.refresh()['alerts'][0]['code'] == 'possible_relapse')
+        reset()
+
+    print('evolution screen')
+    from app import evolution
+    reset()
+    today = service.today()
+    for k in range(5, -1, -1):
+        d = today - datetime.timedelta(days=k)
+        Database.save_day('daily_log', d.isoformat(), fatigue=rnd.randint(3, 7), sleep_hours=7)
+        service.refresh(d)
+    rows, is_demo = evolution.load_history(30)
+    fc = evolution.forecasts(rows, is_demo)
+    stored = {r['date']: r['expected'] for r in Database.get_rows('predictions')}
+    check('real data -> the forecast line is exactly what the home card showed (predictions table)',
+          not is_demo and fc == {d: v for d, v in stored.items() if d >= rows[0]['date']})
+    check("it includes tomorrow's prediction", (today + datetime.timedelta(days=1)).isoformat() in fc)
+    check(f'chart line "high fatigue" = the model\'s cut ({evolution.high_fatigue_cut()})',
+          evolution.high_fatigue_cut() == service.get_model().events['high']['cut'])
+    reset()
+    rows, is_demo = evolution.load_history(30)
+    fc = evolution.forecasts(rows, is_demo)
+    check(f'no data -> demo patient ({len(rows)} days) with forecasts from the app model, last day = today',
+          is_demo and rows[-1]['date'] == today.isoformat() and len(fc) == len(rows))
+    try:
+        from app.ui.ui_evolution import EvolutionPage
+        from app.ui.ui_theme import make_card
+    except ImportError as error:
+        print(f'  (flet / flet-charts not installed: evolution screen not checked: {error})')
+    else:
+        class FakeUI:           # what EvolutionPage uses of UIBuilder
+            class app:
+                class page:
+                    @staticmethod
+                    def update():
+                        pass
+
+            def widget(self, content, **kwargs):
+                return make_card(content, **kwargs)
+
+            def small_widget(self, icon, title, value, **kwargs):
+                return make_card(value)
+
+        for lang in ('ca', 'es', 'en'):
+            page = EvolutionPage(FakeUI(), lang)
+            page.refresh()                                   # demo
+            page.set_range(7)
+        Database.save_day('daily_log', today.isoformat(), fatigue=5, sleep_hours=7)
+        service.refresh(today)
+        page.refresh()                                       # real data
+        check('evolution screen renders demo and real data in ca / es / en, every range', True)
+        reset()
+
+    print('card')
+    try:
+        from app.ui.prediction_card import PredictionCard
+    except ImportError:
+        print('  (flet not installed: card not checked)')
+    else:
+        Database.save_day('daily_log', day(0).isoformat(), fatigue=6, symptoms_over_24h=1)
+        Database.save_day('daily_weather', day(1).isoformat(), t_max=33)
+        views = [service.refresh(day(0)), service.refresh(day(1)), {'state': 'empty', 'alerts': []}]
+        for lang in ('ca', 'es', 'en'):
+            for units in ('metric', 'imperial'):
+                card = PredictionCard(lang, units, on_log=lambda e: None)
+                for view in views:
+                    card.show(view)
+                card.show_unavailable()
+        check('card renders every state in ca / es / en, metric and imperial', True)
+        from app.ui.prediction_card import REASON_ICONS
+        model = service.get_model()
+        reason_keys = [f'{n}_{d}' for n in model.spec['personal']['dynamic'] for d in ('up', 'down')]
+        reason_keys += [f"{g}_{d}" for g in model.groups if g != 'usual_level' for d in ('up', 'down')]
+        lacking = [k for k in reason_keys if k not in REASON_ICONS or
+                   any(f'pred_reason_{k}' not in TRANSLATIONS[lang] for lang in ('ca', 'es', 'en'))]
+        check(f'every reason the model can give has an icon and ca/es/en texts {lacking or ""}', not lacking)
+        missing = [k for k in TRANSLATIONS['en'] if k.startswith('pred_') and
+                   any(k not in TRANSLATIONS[lang] for lang in ('ca', 'es'))]
+        check('every pred_ text is translated', not missing)
+    print('all checks passed')
+
+
+if __name__ == '__main__':
+    main()

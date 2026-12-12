@@ -1,24 +1,30 @@
 """Everything that defines the next-day fatigue model: data files, features, targets, hyperparameters.
 
-Data: the cleaned daily tables data/0x_*.csv (Everion wristband + app study, 54 MS patients and
-25 healthy controls, ~14 days each; see ml/README.md). One row = one person x one day.
+Data: data/master_daily_dataset.csv (the 4 cleaned daily tables of the Everion wristband + app study merged,
+plus age, sex, MS type and EDSS: 54 MS patients and 25 healthy controls, ~14 days each) and
+data/05_calib_stress_daily.csv (evening self-reported stress 0-10, 12 of the people). One row = one person
+x one day. See ml/README.md.
 Change things here, not in the code.
 """
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA_DIR = os.path.join(ROOT, 'data')
-TABLES = {                                    # merged on (user_id, category, date); the first one defines the rows
-    'fatigue': '01_fatigue_daily.csv',
-    'walks': '02_walks_daily.csv',
-    'rawboard': '03_rawboard_daily.csv',
-    'hrv': '04_hrv_daily.csv',
-}
-DROP_COLUMNS = ['sleep_recovery_mean', 'effective_recovery_hours']   # ~0 everywhere (see the data notes)
+MASTER_FILE = 'master_daily_dataset.csv'
+STRESS_FILE = '05_calib_stress_daily.csv'
+# Engineered columns of the master table computed with the person's median over the WHOLE period (future
+# days included): fine for describing the data, a leak for prediction. Never used; build_features()
+# recomputes the same ideas with past days only.
+LEAKY_COLUMNS = [
+    'fatigue_dev', 'fatigue_tomorrow_dev', 'fatigue_jump_today', 'pressure_drop_1d', 'walk_overload_ratio',
+    'cadence_drop_dev', 'sleep_rmssd_dev_pct', 'sleep_hr_dev', 'skin_temp_p95_dev', 'wake_stress_dev', 'eda_dev_pct',
+]
+# Kept only as an extra evaluation target (the team's "spike": tomorrow >= the person's median + 1.2)
+SPIKE_LABEL = 'is_tomorrow_spike'
 ARTIFACTS_DIR = os.path.join(ROOT, 'ml', 'artifacts')
 REPORTS_DIR = os.path.join(ROOT, 'ml', 'reports')
 CACHE_DIR = os.path.join(ROOT, 'ml', 'cache')                       # downloaded weather (git-ignored)
-MODEL_FILE = os.path.join(ARTIFACTS_DIR, 'daily_model.json')
+MODEL_FILE = os.path.join(ROOT, 'app', 'prediction', 'daily_model.json')   # shipped with the app (tracked)
 
 ID_COL = 'user_id'
 DATE_COL = 'date'
@@ -48,6 +54,9 @@ EVENTS = {
 # (runtime.personal_history). The prior (population mean, between-person sd tau, within-person sd sigma)
 # is estimated on the training people and stored in the model.
 SD_PRIOR_DAYS = 5          # pseudo-days of the population within-person sd in the personal sd
+# Only the last N days define the usual level (the disease changes; relapses, treatment...). The study has
+# ~14 days per person, so this changes nothing in training; in the app it keeps the level current.
+HISTORY_WINDOW_DAYS = 28
 
 # ------------------------------------------------------------------ features
 # History features are built by data.add_history / runtime.personal_history:
@@ -64,34 +73,58 @@ WEARABLE = [
     'wake_hr_mean', 'wake_rmssd_mean', 'wake_stress_mean', 'wake_lf_hf_median',
     'eda_mean', 'skin_temp_p95', 'walk_cadence_mean', 'longest_walk_min', 'longest_walk_cadence_change',
 ]
+# Profile (static): what the app's profile screen would ask (docs: age, sex, MS type, EDSS).
+CLINICAL = ['age', 'female', 'patient', 'progressive', 'edss']
+# Deviations from the person's own running baseline (past days only), the causal version of the master
+# table's engineered columns (runtime.DEV_FEATURES).
+WEARABLE_DEV = ['steps_ratio', 'cadence_dev', 'sleep_rmssd_dev_pct', 'sleep_hr_dev', 'skin_temp_p95_dev',
+                'wake_stress_dev', 'eda_dev_pct']
+# Evening self-reported stress 0-10 (the app's daily log asks it). Only 12 people have it: has_stress
+# tells the network when it is missing (a missing value is NOT "no stress").
+STRESS = ['stress', 'stress_dev', 'has_stress']
 FEATURE_SETS = {
     'history': HISTORY,                                                # fatigue reports only
     'history+weekday': HISTORY + CALENDAR,
     'history+weather': HISTORY + CALENDAR + WEATHER,
     'history+self': HISTORY + CALENDAR + SELF_REPORT,
+    'history+clinical': HISTORY + CLINICAL,
+    'history+stress': HISTORY + STRESS,
+    'history+clinical+stress': HISTORY + CLINICAL + STRESS,
+    'history+steps_ratio': HISTORY + ['steps_ratio'],
     'app': HISTORY + SELF_REPORT + CALENDAR + WEATHER,                 # what the app can collect
+    'app+clinical+stress': HISTORY + SELF_REPORT + CALENDAR + WEATHER + CLINICAL + STRESS,
     'wearable': HISTORY + SELF_REPORT + CALENDAR + WEATHER + WEARABLE,  # + an Everion-like wristband
+    'wearable_dev': HISTORY + SELF_REPORT + CALENDAR + WEATHER + WEARABLE_DEV,
+    'all': HISTORY + SELF_REPORT + CALENDAR + WEATHER + WEARABLE + WEARABLE_DEV + CLINICAL + STRESS,
 }
 # Groups for the explanations shown to the patient (keys for translations.py)
 FEATURE_GROUPS = {
     'usual_level': ['base', 'log_n', 'sd'],
     'fatigue_today': ['today_dev', 'prev_dev'],
     'sleep': ['sleep_hours', 'sleep_hours_dev', 'sleep_rmssd_mean', 'sleep_hr_dip_pct',
-              'sleep_midpoint_dev_hours', 'bedtime_shift_hours'],
-    'activity': ['steps_k', 'steps_k_dev', 'walk_cadence_mean', 'longest_walk_min', 'longest_walk_cadence_change'],
-    'heat': ['tom_t_max', 't_max_change', 'tom_humidity', 'skin_temp_p95'],
+              'sleep_midpoint_dev_hours', 'bedtime_shift_hours', 'sleep_rmssd_dev_pct', 'sleep_hr_dev'],
+    'activity': ['steps_k', 'steps_k_dev', 'steps_ratio', 'walk_cadence_mean', 'cadence_dev', 'longest_walk_min',
+                 'longest_walk_cadence_change'],
+    'heat': ['tom_t_max', 't_max_change', 'tom_humidity', 'skin_temp_p95', 'skin_temp_p95_dev'],
     'pressure': ['pressure_change'],
     'daylight': ['tom_daylight_hours'],
     'weekday': ['weekend_tomorrow'],
-    'stress_body': ['wake_hr_mean', 'wake_rmssd_mean', 'wake_stress_mean', 'wake_lf_hf_median', 'eda_mean'],
+    'stress': ['stress', 'stress_dev', 'has_stress'],
+    'stress_body': ['wake_hr_mean', 'wake_rmssd_mean', 'wake_stress_mean', 'wake_lf_hf_median', 'eda_mean',
+                    'wake_stress_dev', 'eda_dev_pct'],
+    'profile': ['age', 'female', 'patient', 'progressive', 'edss'],
 }
 
-# Personal sensitivities learned by the PersonalAdapter (people react differently: see the analysis).
-# Values are centred on the person's own baseline or on a fixed reference, so 0 = 'a normal day'.
+# Personal sensitivities learned by the PersonalAdapter (people react differently: see the analysis), on
+# what the app actually collects. Values are centred on the person's own baseline or on a fixed reference,
+# so 0 = 'a normal day'; a factor the app does not have (e.g. steps without a pedometer) stays 0 and
+# changes nothing. The keys are also the reason keys of the home card (translations 'pred_reason_<key>_up').
 DYNAMIC = {
     'heat': ('tom_t_max', 20.0, 5.0),            # (feature, centre, unit): +1 = 5 °C above 20 °C
     'sleep': ('sleep_hours_dev', 0.0, 1.0),      # +1 = one hour more than usual
-    'activity': ('steps_k_dev', 0.0, 3.0),       # +1 = 3000 steps more than usual
+    'activity': ('activity_dev', 0.0, 1.0),      # daily log 0..3: +1 = one level more than usual
+    'steps': ('steps_k_dev', 0.0, 3.0),          # phone pedometer, if added: +1 = 3000 steps more than usual
+    'stress': ('stress_dev', 0.0, 2.0),          # daily log 0..10: +1 = 2 points more stress than usual
     'weekend': ('weekend_tomorrow', 0.0, 1.0),
 }
 DYNAMIC_PRIOR_SD = 0.1       # prior sd of a personal sensitivity (points per unit): best on real data, see daily_comparison.md
@@ -109,7 +142,8 @@ CV = {'folds': 5, 'repeats': 3}
 FINAL = {'kind': 'nn', 'features': 'history'}
 
 ALERTS = {
-    'high_probability': 0.5,      # P(high fatigue tomorrow) -> 'fatigue_high_risk'
+    'moderate_probability': 0.2,  # P(high fatigue) shown as 'moderate risk' from here (display level)
+    'high_probability': 0.5,      # P(high fatigue tomorrow) -> 'fatigue_high_risk' (display: 'high risk')
     'worse_probability': 0.5,     # P(worse than usual)       -> 'fatigue_worse_than_usual'
     'heat_rise_c': 6.0, 'heat_max_c': 30.0,
     'min_days': 3,                # fewer reported days -> 'prediction_generic' (still learning the person)

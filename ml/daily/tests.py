@@ -4,11 +4,14 @@
 """
 import datetime
 import json
+import math
+import subprocess
+import sys
 
 import numpy as np
 
 from ml.daily import config as C
-from ml.daily.runtime import DailyModel, PersonalAdapter, alerts, build_features, with_features
+from app.prediction.runtime import DailyModel, PersonalAdapter, alerts, build_features, with_features
 
 
 def check(name, cond):
@@ -33,7 +36,7 @@ def main():
 
     print('population model')
     p = model.predict([{'date': '2026-06-01', 'fatigue': None}])
-    check('no reports -> usual level = population mean', abs(p['usual'] - model.prior['mu0']) < 0.01)
+    check('no reports -> usual level = population mean', abs(p['usual'] - model.history['prior']['mu0']) < 0.01)
     check('no reports -> generic-prediction alert', any(a['code'] == 'prediction_generic'
                                                          for a in alerts(p, model.spec['alerts'])))
     ok = True
@@ -51,13 +54,24 @@ def main():
     check('P(high) higher for the tired person', hi['p']['high'] > 0.5 > lo['p']['high'])
     n1, n20 = model.predict(history([8])), model.predict(history([8] * 20))
     check(f"usual level shrinks to the population with few days (1 day: {n1['usual']}, 20 days: {n20['usual']})",
-          model.prior['mu0'] < n1['usual'] < n20['usual'] < 8)
+          model.history['prior']['mu0'] < n1['usual'] < n20['usual'] < 8)
 
-    print('causality')
-    days = history(rng.integers(1, 11, 12).tolist())
-    a = build_features(days[:6], model.prior, C.SD_PRIOR_DAYS)
-    b = build_features(days[:6], model.prior, C.SD_PRIOR_DAYS)
-    check('features of a day only use that day and the ones before', a == b and len(days) == 12)
+    print('history window')
+    hp = model.history
+    recent = history([3] * 10, start='2026-06-21')
+    old = history([9] * 20, start='2026-05-01')              # ends 2026-05-20, outside the 28-day window
+    check(f"days older than {hp['window_days']} days are ignored (the usual level follows the current state)",
+          build_features(old + recent, hp) == build_features(recent, hp))
+    long = history([4] * 300)
+    f = build_features(long, hp)
+    check(f"log_n capped at the training maximum ({hp['max_days']} days): no extrapolation",
+          abs(f['log_n'] - math.log(hp['max_days'])) < 1e-12)
+    zero = build_features(history([0, 0, 0]), hp)
+    check('fatigue values outside 1..10 are clipped (an old 0..10 log cannot break the model)',
+          abs(zero['base'] - build_features(history([1, 1, 1]), hp)['base']) < 1e-12)
+    code = 'import sys, app.prediction.runtime; print("numpy" in sys.modules)'
+    out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, cwd=C.ROOT).stdout.strip()
+    check('the app runtime does not import numpy', out == 'False')
 
     print('explanations')
     ex = model.explain(history([7] * 10), weather(20), weather(31))
@@ -90,7 +104,7 @@ def main():
     codes = {x['code'] for x in a}
     check(f'relapse referral, high risk and heat warning fire: {sorted(codes)}',
           {'possible_relapse', 'fatigue_high_risk', 'heat_warning'} <= codes)
-    check('every alert says why', all(x['because'] for x in a))
+    check('every alert carries its parameters', all('params' in x for x in a))
     print('all checks passed')
 
 
