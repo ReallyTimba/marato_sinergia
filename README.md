@@ -7,7 +7,9 @@ proposed by the Hospital del Mar.
 
 ![Home, daily log and progress screens](.github/screens.png)
 
-*Screens with a fictitious patient: tomorrow's expected fatigue with its reason, the daily log and the progress.*
+*Screens with the fictitious example patient. Top: tomorrow's expected fatigue with its reasons and the
+logging badges, the daily log, the progress. Bottom: the professional view (day by day, seasons) and the
+hidden cost of the aids.*
 
 ## What it does
 
@@ -19,7 +21,16 @@ People with MS do not know how they will feel tomorrow. The app:
 3. **Predicts and explains** tomorrow's fatigue: one word and a face ("Moderate: a normal day for you"), at
    most two reasons ("today was more tiring than usual", "heat tends to tire you"), one piece of advice, and
    a heat warning. It learns each patient's own pattern.
-4. **Shows the progress**: fatigue over time next to what the app predicted for each day, and sleep.
+4. **Shows the progress**: fatigue over time next to what the app predicted for each day, sleep, and what
+   goes with the patient's harder days (sleep, stress, activity). A **professional view** of the same data
+   (no hidden numbers, same words) covers the time between visits: day by day with the detail of each day,
+   symptoms, habits, the long-term trend, seasons and heat.
+5. **Counts the hidden cost**: expenses (therapies, transport, adaptations, informal care hours) and aids
+   (disability, dependency, others) with their application and resolution dates. The app shows the waiting
+   days and what the family paid while waiting, guides on which aid to ask for or review (e.g. when an
+   EQ-5D-5L check-in or the fatigue log shows a worsening), and covers MS and ALS.
+6. **Keeps the patient logging**: a ring of cumulative days with data (it never resets when a day is
+   skipped), collectible badges and a logging calendar. It can be turned off.
 
 What it does **not** do: diagnose, or predict a real relapse. A new or worse symptom that lasts more than
 24 hours always shows "contact your clinical team", at once.
@@ -29,12 +40,13 @@ What it does **not** do: diagnose, or predict a real relapse. A new or worse sym
 | Part | State |
 |---|---|
 | First launch: language, granular consent (optional uses off until the patient turns them on), city | done |
-| Daily log (every answer saved at once, past 2 days editable) | done |
-| Home: next-day prediction with reasons, advice, relapse referral | done |
-| Progress: fatigue and forecast, sleep, summary tiles | done |
-| Settings: consents, delete my data, units, language | done |
-| Hidden cost (expenses and aids, waiting days) | database ready, screen to do |
-| Professional mode (same data, clinical detail) | to do |
+| Daily log: every answer saved at once, past 2 days editable, symptoms, notes | done |
+| Home: next-day prediction with reasons, advice, heat warning, relapse referral | done |
+| Progress: fatigue and forecast, sleep, summary tiles, what goes with the harder days | done |
+| Professional view (Progress tab): 30 / 90 / 180 days, day by day, symptoms, habits, months, seasons, heat | done |
+| Hidden cost (Support tab): expenses and care hours, aids with waiting days, EQ-5D-5L, aid guidance, MS / ALS | done |
+| Gamification: cumulative days ring, badges, logging calendar (can be turned off) | done |
+| Settings: consents, delete my data, units, city, gamification, example patient | done |
 | Encryption of the health data on the device (AES-256-GCM, key in the secure storage) | done |
 | Presentation mode: a fictitious example patient on every screen, real data untouched | done |
 
@@ -60,8 +72,10 @@ healthy controls, about two weeks each). Full analysis and results: [`ml/README.
 
 ## Privacy
 
-- All the patient's data stays **on the device** (local SQLite). Nothing is sent anywhere, except the city's
-  coordinates to Open-Meteo to get the weather, and only with the `weather_location` consent.
+- All the patient's data stays **on the device** (local SQLite). Nothing is sent anywhere, except to
+  Open-Meteo: the name typed in the city search and, only with the `weather_location` consent, the city's
+  coordinates to get the weather. The professional view and the hidden-cost summary are shown on the patient's
+  own screen: nothing is uploaded.
 - **Health data is encrypted at rest** (`app/encryption.py`): every value of the daily log, predictions,
   weather, expenses, aids and EQ-5D is stored with AES-256-GCM (a modified value is detected, never read).
   The key is created on the first launch and kept in the phone's secure storage (Android Keystore, iOS
@@ -116,13 +130,21 @@ app): see [`ml/README.md`](ml/README.md).
 main.py                 App class: screens flow, navigation, background weather, prediction refresh
 app/
   config.py             app name, version, colours, DB path, consent purposes, patient day start
-  db_manager.py         Database (SQLite): settings row + data tables (log, weather, predictions, expenses, aids, consents)
+  db_manager.py         Database (SQLite): settings row + data tables (log, weather, predictions, expenses, aids, EQ-5D, consents)
   encryption.py         AES-256-GCM for the health tables; key in the secure storage (load_key / use_key_file)
   demo_mode.py          example patient for presentations, on a separate temporary database (start / stop)
   weather.py            Open-Meteo, no API key: search_city() and the daily weather for the model
   translations.py       t('key', lang): ca / es / en
-  evolution.py          data of the Progress tab: history, forecasts shown (predictions table), summary
-  demo/demo_patient.json  fictitious patient shown on Progress until the user has logged a fatigue value
+  evolution.py          data of the Progress tab: history, forecasts shown, summary, professional view, seasons
+  gamification.py       cumulative logged days, badges, logging calendar data
+  demo/demo_patient.json  the example patient (presentation mode, and Progress until the user has logged a fatigue)
+  costs/                hidden cost (Support tab)
+    page.py             CostsPage: EQ-5D check-in, aid guidance, aid tracker, expenses, hidden-cost summary
+    calculator.py       expense totals (care hours at the legal rate), cost assumed while waiting for an aid
+    aids.py             waiting days against the 60-day Pla Cura target and the 180-day legal limit, guidance
+    eq5d.py             EQ-5D-5L index (Spanish value set) and when to suggest a new check-in
+    db_helper.py        reads and writes of expenses, aids and EQ-5D
+    texts.py            ct('key', lang): texts of the Support tab, ca / es / en
   charts/               reusable Flet charts (line, bar, area, pie, scatter, calendar, timeline)
   data_input/           reusable input components (sliders, choices, toggles, forms)
   prediction/
@@ -133,23 +155,26 @@ app/
     ui_builder.py       UIBuilder: pages and navigation bar
     prediction_card.py  PredictionCard: the home screen
     ui_dailylogger.py   DailyLogger: daily log tab
-    ui_evolution.py     EvolutionPage: progress tab
+    ui_evolution.py     EvolutionPage: progress tab, patient and professional views
+    evolution_visuals.py  meters, range bar and day strip of the Progress tab
+    ui_gamification.py  progress ring, badges and logging calendar of the home screen
+    ui_theme.py         card gradient and shadows shared by the screens
     ui_screens.py       ConsentScreen, LanguageScreen (first launch)
     city_search.py      search field + list of results
     ui_dropdowns.py     LanguageSelector
     ui_banners.py       ErrorBanner (banner.show('text'))
-assets/                 app icon and images (packaged with the app)
+assets/                 badge images and icons (packaged with the app)
 ml/                     training and evaluation of the fatigue models (see ml/README.md)
 ```
 
 ## For developers
 
-**Add a tab.** Build the page in `UIBuilder._build_pages()` (e.g. `self.costs_page = ft.Container(...)`),
+**Add a tab.** Build the page in `UIBuilder._build_pages()` (e.g. `self.notes_page = ft.Container(...)`),
 then add one line to `self.nav_pages` in `UIBuilder._setup_navigation()`:
 ```python
-('costs_nav', ft.Icons.EURO_OUTLINED, ft.Icons.EURO, self.costs_page),
+('notes_nav', ft.Icons.STICKY_NOTE_2_OUTLINED, ft.Icons.STICKY_NOTE_2, self.notes_page),
 ```
-and the `costs_nav` text in `translations.py`. `App.navigate()` picks it up by itself. Home must stay
+and the `notes_nav` text in `translations.py`. `App.navigate()` picks it up by itself. Home must stay
 first: `App.show_home()` selects tab 0.
 
 **Make a widget in the same style.** `self.widget(content, height=...)` gives the gradient card;
@@ -187,7 +212,8 @@ So: always use the helpers for those tables (never raw SQL), and add any new tab
 `python -m app.encryption_tests`.
 
 **Tests.** `python -m app.prediction.tests` (prediction, home card, log screen, consent screen, progress tab),
-`python -m app.encryption_tests`, `python -m app.demo_tests` (example patient); the model's in `ml/`.
+`python -m app.encryption_tests`, `python -m app.demo_tests` (example patient); the model's:
+`python -m ml.daily.tests` and `python -m ml.tests` (in the `ml/` environment).
 
 **Update the fatigue prediction.** `self.app.refresh_prediction()` recomputes the home card from the local
 data in a few milliseconds, off the UI thread. It runs on start, after the weather download, when coming
@@ -210,7 +236,8 @@ Database.delete_personal_data()           # right to erasure (keeps settings and
 Bump `CONSENT_VERSION` when the consent texts change: `consent_needed()` becomes True again for everybody.
 Daily weather is saved only with the `weather_location` consent (`App._save_daily_weather()` in `main.py`).
 
-**Use more weather data.** The app only stores daily weather for the model (nothing is displayed).
+**Use more weather data.** There is no weather screen: the daily weather feeds the model, the heat warning
+of the home card and the heat card of the professional view.
 `get_daily_weather(lat, lon)` (last days + tomorrow's forecast) and `get_daily_history(lat, lon, start, end)`
 (archive since 1940) return rows ready for `Database.save_days('daily_weather', rows)`. New daily variables
 go in `weather.DAILY_VARS` and `Database.TABLES`. Open-Meteo is CC BY 4.0: keep the source text in Settings.
