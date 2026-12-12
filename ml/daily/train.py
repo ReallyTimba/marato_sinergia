@@ -4,7 +4,8 @@
 
 1. Cross-validation by person of the final configuration (honest metrics, stored in the model file).
 2. Final ensemble on everybody (population prior from everybody).
-3. Export ml/artifacts/daily_model.json and check that the numpy runtime gives the same numbers as torch.
+3. Export app/prediction/daily_model.json (shipped with the app, commit it) and check that the app's
+   pure-Python runtime (app/prediction/runtime.py) gives the same numbers as torch.
 4. ml/reports/daily_training.png: loss curves, calibration of the probabilities, error vs days of history,
    and two example patients.
 """
@@ -23,35 +24,37 @@ from ml.daily import config as C
 from ml.daily import data as D
 from ml.daily.experiment import cross_validate, personal_spec, summarise
 from ml.daily.model import Ensemble
-from ml.daily.runtime import LOGISTIC_K, DailyModel, PersonalAdapter, with_features
+from app.prediction.runtime import LOGISTIC_K, DailyModel, PersonalAdapter, with_features
 
 INK, INK2, GRID_INK = '#191919', '#666666', '#e5e5e5'
 SERIES = ['#257de0', '#f47230', '#00b894']        # categorical slots 1-3 (validated all-pairs)
 
 
-def export(ens, prior, cv):
+def export(ens, prior, cv, max_days):
     spec = ens.to_dict(C.FINAL.get('model'))
     spec.update({
         'kind': 'daily_fatigue', 'version': 1, 'created': datetime.date.today().isoformat(),
-        'feature_set': C.FINAL['features'], 'scale': list(C.SCALE), 'prior': prior,
-        'sd_prior_days': C.SD_PRIOR_DAYS, 'events': C.EVENTS, 'groups': C.FEATURE_GROUPS,
+        'feature_set': C.FINAL['features'], 'scale': list(C.SCALE),
+        'history': D.history_params(prior, max_days),
+        'events': C.EVENTS, 'groups': C.FEATURE_GROUPS,
         'personal': personal_spec(), 'alerts': C.ALERTS, 'weather_point': C.WEATHER_POINT,
         'cv_metrics': {k: round(float(v), 4) for k, v in cv.items()},
     })
-    os.makedirs(C.ARTIFACTS_DIR, exist_ok=True)
+    os.makedirs(os.path.dirname(C.MODEL_FILE), exist_ok=True)
     with open(C.MODEL_FILE, 'w', encoding='utf-8') as f:
-        json.dump(spec, f)
+        json.dump(spec, f, separators=(',', ':'))
     return spec
 
 
 def check_runtime(ens, rows):
-    """The numpy runtime must reproduce the torch ensemble exactly."""
+    """The app's pure-Python runtime must reproduce the torch ensemble exactly."""
     model = DailyModel.load(C.MODEL_FILE)
     mu_t, s_t = ens.predict(rows)
-    X, _ = model._matrix(rows[model.features].to_dict('records'))
-    mu_n, s_n = model.forward(X, rows['base'].to_numpy())
-    gap = max(np.abs(mu_t - mu_n).max(), np.abs(s_t - s_n).max())
-    print(f'numpy runtime vs torch: max gap {gap:.2e}')
+    gap = 0.0
+    for i, row in enumerate(rows[model.features].to_dict('records')):
+        mu, s = model.forward(model.vector(row)[0], row['base'])
+        gap = max(gap, abs(mu - mu_t[i]), abs(s - s_t[i]))
+    print(f'app runtime vs torch: max gap {gap:.2e}')
     assert gap < 1e-4, gap
     return model
 
@@ -142,7 +145,7 @@ def main():
                        C.FINAL.get('model'), C.FINAL.get('train'))
     print('epochs:', [h['best_epoch'] for h in ens.histories],
           'spread factors:', [round(h['spread_factor'], 2) for h in ens.histories])
-    spec = export(ens, prior, cv)
+    spec = export(ens, prior, cv, max_days=int(train['day_index'].max()))
     print('->', C.MODEL_FILE, f'({os.path.getsize(C.MODEL_FILE) / 1024:.0f} KB)')
     model = check_runtime(ens, train)
 

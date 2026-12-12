@@ -55,3 +55,6 @@ EVOLUTION_DEFAULT_RANGE = 14
 DAILY_MODEL_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'ml', 'artifacts', 'daily_model.json')
 DEMO_PATIENT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'demo', 'demo_patient.json')
 FATIGUE_HIGH = 6                    # "high fatigue" line in the chart (same cut as the model: P(tomorrow >= 6))
+# The patient's day starts at this hour, not at midnight: logging at 1 a.m. is still about the day that
+# just ended. Shared by the daily log screen and the prediction, so both always mean the same "today".
+DAY_START_HOUR = 4

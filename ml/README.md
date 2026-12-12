@@ -1,6 +1,6 @@
 # Fatigue models
 
-Standalone for now: nothing in `app/` imports them yet. They will be integrated once we are sure they work.
+The next-day model is integrated in the app (`app/prediction/`, home-screen card). The profile model is still standalone.
 
 There are two models, for the two time scales of the challenge:
 
@@ -18,9 +18,10 @@ ml/.venv/bin/pip install -r ml/requirements.txt --index-url https://download.pyt
 # next-day model (downloads the Open-Meteo weather once into ml/cache/)
 ml/.venv/bin/python -m ml.daily.analysis   # what the data says -> ml/reports/daily_analysis.md       (~6 s)
 ml/.venv/bin/python -m ml.daily.compare    # models compared   -> ml/reports/daily_comparison.md     (~1 min)
-ml/.venv/bin/python -m ml.daily.train      # final model -> ml/artifacts/daily_model.json + ml/reports/daily_training.png
-ml/.venv/bin/python -m ml.daily.tests      # checks of the runtime the app will use
+ml/.venv/bin/python -m ml.daily.train      # final model -> app/prediction/daily_model.json + ml/reports/daily_training.png
+ml/.venv/bin/python -m ml.daily.tests      # checks of the runtime the app uses
 ml/.venv/bin/python -m ml.daily.demo       # one patient day by day, as the app would show it
+ml/.venv/bin/python -m ml.daily.seed_app   # fill the app's local DB with 14 real days of a patient (dev / demo)
 
 # profile model (FSMC)
 ml/.venv/bin/python -m ml.compare    # -> ml/reports/comparison.md   (~40 s)
@@ -31,7 +32,7 @@ ml/.venv/bin/python -m ml.demo
 
 Everything runs on the CPU in about a minute. A GPU does not help with daily summaries of ~1000 rows.
 
-The exported models (`ml/artifacts/*.json`) are in git, so the app works without the data. After retraining, commit the new JSON: it records its training date and cross-validated metrics.
+The exported models are in git, so the app works without the data: the next-day model ships with the app (`app/prediction/daily_model.json`), the profile model is `ml/artifacts/fatigue_model.json`. After retraining, commit the new JSON: it records its training date and cross-validated metrics.
 
 ---
 
@@ -91,10 +92,11 @@ daily log ─► personal history (Bayesian running mean "usual level", personal
      explain() / alerts()
 ```
 
-- **Same features in training and in the app.** `runtime.build_features()` builds every training row day by day, using only the days up to that one, and the app calls the same function. Nothing from the future leaks in, and the app computes exactly what the network was trained on.
+- **Same features in training and in the app.** `app/prediction/runtime.py::build_features()` builds every training row day by day, using only the days up to that one, and the app calls the same function. Nothing from the future leaks in, and the app computes exactly what the network was trained on.
+- **Long histories.** In the app only the last 28 days define the usual level (`HISTORY_WINDOW_DAYS`: it follows relapses and treatment changes), and more reported days than the training maximum (13) count as 13, so the network never extrapolates.
 - **The network starts from the person's usual level** (in logit space, so the output stays within 1–10 through the sigmoid) and learns how far tomorrow moves from it. A second output gives a per-person spread: people with irregular fatigue get wider distributions. The loss is the logistic NLL. After training, the spread is recalibrated on the early-stopping people.
 - **The personal adapter** is a Bayesian linear regression on top of the population prediction. Its prior is 0, so with no data it gives exactly the population prediction. The prior width (0.1 point per unit) was chosen day by day on the test patients: it is the largest value that does not hurt on the real data. It stores only sums in a small JSON, and `decay < 1` forgets old days.
-- Numpy runtime (`daily/runtime.py`). `ml.daily.train` checks that it matches PyTorch: the gap is about 1e-6.
+- **App runtime in pure Python** (`app/prediction/runtime.py`, no numpy): the network is tiny, so a prediction takes well under a millisecond and the app needs no extra dependency (smaller package, faster start on low-end phones). `ml.daily.train` checks that it matches PyTorch: the gap is about 1e-6.
 
 ## Results (cross-validated by person, patients only)
 

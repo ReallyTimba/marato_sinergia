@@ -13,7 +13,7 @@ from sklearn.metrics import roc_auc_score
 from ml.daily import config as C
 from ml.daily import data as D
 from ml.daily.model import Ensemble, Preprocessor
-from ml.daily.runtime import LOGISTIC_K, PersonalAdapter
+from app.prediction.runtime import LOGISTIC_K, PersonalAdapter
 
 GRID = np.exp(np.linspace(-1.5, 1.5, 301))
 

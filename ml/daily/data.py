@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from ml.daily import config as C
-from ml.daily.runtime import build_features
+from app.prediction.runtime import build_features
 
 KEYS = [C.ID_COL, 'category', C.DATE_COL]
 WEATHER_VARS = {             # Open-Meteo -> column of the app's daily_weather table (app/weather.py)
@@ -83,6 +83,12 @@ def population_prior(days):
     return {'mu0': float(means.mean()), 'tau': tau2 ** 0.5, 'sigma': sigma2 ** 0.5}
 
 
+def history_params(prior, max_days=None):
+    """Parameters of the personal history features (runtime.build_features), stored in the model."""
+    return {'prior': prior, 'sd_prior_days': C.SD_PRIOR_DAYS, 'scale': list(C.SCALE),
+            'window_days': C.HISTORY_WINDOW_DAYS, 'max_days': max_days}
+
+
 def _day_dict(r):
     d = {'date': r[C.DATE_COL], 'fatigue': r[C.TODAY], 'sleep_hours': r['sleep_hours'], 'steps': r['walk_total_steps']}
     for c in SENSOR_COLUMNS:
@@ -96,6 +102,7 @@ def build_rows(days, prior):
     removed by the caller when training."""
     w = days.attrs['weather']
     w_rows = w.to_dict('index')
+    history = history_params(prior)
     rows = []
     for uid, g in days.groupby(C.ID_COL, sort=False):
         hist = []
@@ -103,7 +110,7 @@ def build_rows(days, prior):
             hist.append(_day_dict(r))
             date = r[C.DATE_COL]
             tomorrow = (pd.Timestamp(date) + pd.Timedelta(days=1)).strftime('%Y-%m-%d')
-            f = build_features(hist, prior, C.SD_PRIOR_DAYS, w_rows.get(date), w_rows.get(tomorrow))
+            f = build_features(hist, history, w_rows.get(date), w_rows.get(tomorrow))
             f.update({C.ID_COL: uid, C.DATE_COL: date, 'patient': r['patient'], 'day_index': len(hist),
                       'target': r[C.TARGET], 'target_max': r['fatigue_tomorrow_max'], 'today': r[C.TODAY]})
             rows.append(f)
