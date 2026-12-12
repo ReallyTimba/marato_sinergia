@@ -184,7 +184,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         # --- Collapsible bottom section: social work & hidden-cost summary ---
         'report_toggle_title': 'Informe per a treball social i recerca (Cost ocult)',
         'report_toggle_subtitle': 'Resum tècnic del temps d’espera i l’esforç assumit per la família.',
-        'report_consent_warning': 'Activa el permís «Compartir resum amb professionals» a Configuració (o aquí sota) per generar i copiar l’informe.',
+        'report_consent_warning': 'Activa el permís superior (o a Configuració) per copiar i compartir l’informe amb professionals.',
         'report_consent_switch': 'Autoritzo generar el resum per al meu equip clínic / treball social',
         'report_research_switch': 'Comparteixo de forma pseudonimitzada les mètriques d’espera per a recerca en polítiques públiques',
         'report_wait_Cost_label': 'Cost assumit durant l’espera ({days} dies)',
@@ -368,7 +368,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
 
         'report_toggle_title': 'Informe para trabajo social e investigación (Coste oculto)',
         'report_toggle_subtitle': 'Resumen técnico del tiempo de espera y el esfuerzo asumido por la familia.',
-        'report_consent_warning': 'Activa el permiso «Compartir resumen con profesionales» en Ajustes (o aquí abajo) para generar y copiar el informe.',
+        'report_consent_warning': 'Activa el permiso superior (o en Ajustes) para copiar y compartir el informe con profesionales.',
         'report_consent_switch': 'Autorizo generar el resumen para mi equipo clínico / trabajo social',
         'report_research_switch': 'Comparto de forma seudonimizada las métricas de espera para investigación en políticas públicas',
         'report_wait_Cost_label': 'Coste asumido durante la espera ({days} días)',
@@ -552,7 +552,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
 
         'report_toggle_title': 'Social work & policy research summary (Hidden cost)',
         'report_toggle_subtitle': 'Technical summary of waiting days and family-assumed effort.',
-        'report_consent_warning': 'Enable "Share summary with professionals" in Settings (or below) to view and copy the report.',
+        'report_consent_warning': 'Enable the permission above (or in Settings) to copy and share the report with professionals.',
         'report_consent_switch': 'Allow generating summary for my clinical / social work team',
         'report_research_switch': 'Share pseudonymized waiting metrics for public policy research',
         'report_wait_Cost_label': 'Assumed cost while waiting ({days} days)',

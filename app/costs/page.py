@@ -1369,74 +1369,74 @@ class CostsPage:
                 ]
             ),
         ]
+        
+        rate_str = f"{wait.get('care_hourly_rate', LEGAL_CARE_HOURLY_EUR):.2f}"
+        basis_key = 'report_basis_benchmark' if wait.get('using_benchmark_fallback', True) else 'report_basis_recorded'
+        detail_controls.append(
+            ft.Container(
+                padding=12,
+                border_radius=12,
+                bgcolor='#18000000',
+                border=ft.Border.all(1, BORDER_COLOR),
+                content=ft.Column(
+                    [
+                        ft.Text(
+                            ct('report_wait_Cost_label', lang, days=wait['days_waited']),
+                            size=12,
+                            color=ft.Colors.WHITE_70,
+                        ),
+                        ft.Text(
+                            f"{wait['assumed_total_eur']:.2f} €",
+                            size=20,
+                            weight=ft.FontWeight.BOLD,
+                            color=ACCENT,
+                        ),
+                        ft.Text(
+                            ct(
+                                'report_direct_vs_care',
+                                lang,
+                                direct=f"{wait['assumed_direct_eur']:.2f}",
+                                hours=wait['assumed_care_hours'],
+                                rate=rate_str,
+                                care=f"{wait['assumed_care_eur']:.2f}",
+                            ),
+                            size=12,
+                            color=ft.Colors.WHITE_70,
+                        ),
+                        ft.Divider(height=10, color=DIVIDER_COLOR),
+                        ft.Text(
+                            ct(basis_key, lang, monthly=f"{wait['effective_monthly_eur']:.0f}"),
+                            size=11,
+                            color=ICON_COLOR,
+                        ),
+                        ft.Text(
+                            ct(
+                                'report_policy_comparison',
+                                lang,
+                                avg_eur=f"{wait['projected_261d_wait_eur']:.0f}",
+                                goal_eur=f"{wait['projected_60d_pla_cura_eur']:.0f}",
+                                saved_eur=f"{wait['pla_cura_savings_eur']:.0f}",
+                            ),
+                            size=12,
+                            color=ft.Colors.WHITE_70,
+                        ),
+                    ],
+                    spacing=4,
+                ),
+            )
+        )
 
         if not share_ok:
             detail_controls.append(
                 ft.Text(ct('report_consent_warning', lang), size=12, color='#F4C56A')
             )
         else:
-            rate_str = f"{wait.get('care_hourly_rate', LEGAL_CARE_HOURLY_EUR):.2f}"
-            basis_key = 'report_basis_benchmark' if wait.get('using_benchmark_fallback', True) else 'report_basis_recorded'
-            detail_controls.extend(
-                [
-                    ft.Container(
-                        padding=12,
-                        border_radius=12,
-                        bgcolor='#18000000',
-                        border=ft.Border.all(1, BORDER_COLOR),
-                        content=ft.Column(
-                            [
-                                ft.Text(
-                                    ct('report_wait_Cost_label', lang, days=wait['days_waited']),
-                                    size=12,
-                                    color=ft.Colors.WHITE_70,
-                                ),
-                                ft.Text(
-                                    f"{wait['assumed_total_eur']:.2f} €",
-                                    size=20,
-                                    weight=ft.FontWeight.BOLD,
-                                    color=ACCENT,
-                                ),
-                                ft.Text(
-                                    ct(
-                                        'report_direct_vs_care',
-                                        lang,
-                                        direct=f"{wait['assumed_direct_eur']:.2f}",
-                                        hours=wait['assumed_care_hours'],
-                                        rate=rate_str,
-                                        care=f"{wait['assumed_care_eur']:.2f}",
-                                    ),
-                                    size=12,
-                                    color=ft.Colors.WHITE_70,
-                                ),
-                                ft.Divider(height=10, color=DIVIDER_COLOR),
-                                ft.Text(
-                                    ct(basis_key, lang, monthly=f"{wait['effective_monthly_eur']:.0f}"),
-                                    size=11,
-                                    color=ICON_COLOR,
-                                ),
-                                ft.Text(
-                                    ct(
-                                        'report_policy_comparison',
-                                        lang,
-                                        avg_eur=f"{wait['projected_261d_wait_eur']:.0f}",
-                                        goal_eur=f"{wait['projected_60d_pla_cura_eur']:.0f}",
-                                        saved_eur=f"{wait['pla_cura_savings_eur']:.0f}",
-                                    ),
-                                    size=12,
-                                    color=ft.Colors.WHITE_70,
-                                ),
-                            ],
-                            spacing=4,
-                        ),
-                    ),
-                    ft.Row(
-                        [self._pill_button(ct('report_btn_copy', lang), ft.Icons.CONTENT_COPY_ROUNDED, _copy_report)],
-                        alignment=ft.MainAxisAlignment.END,
-                    ),
-                ]
+            detail_controls.append(
+                ft.Row(
+                    [self._pill_button(ct('report_btn_copy', lang), ft.Icons.CONTENT_COPY_ROUNDED, _copy_report)],
+                    alignment=ft.MainAxisAlignment.END,
+                )
             )
-
         return make_card(
             ft.Column(detail_controls, spacing=8, horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
             padding=16,
