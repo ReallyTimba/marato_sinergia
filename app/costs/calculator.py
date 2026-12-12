@@ -213,6 +213,7 @@ def calculate_waiting_impact(
         'assumed_direct_eur': wait_summary['direct_eur'],
         'assumed_care_hours': wait_summary['informal_care_hours'],
         'assumed_care_eur': wait_summary['informal_care_eur'],
+        'care_hourly_rate': care_hourly_rate,
         'assumed_total_eur': wait_summary['total_hidden_eur'],
         # Policy waiting-time simulation (from recorded rate or literature benchmark fallback)
         'using_benchmark_fallback': not all_time_summary['has_records'],

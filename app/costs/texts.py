@@ -114,6 +114,13 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'plan_public_aid_label': 'Suport públic mensual estimat ({tier})',
         'plan_benchmark_label': 'Despesa mitjana de referència en aquesta fase',
         'plan_source_note': 'Font orientativa: {source} · No substitueix la valoració social oficial.',
+        'plan_explain_toggle': 'Com s’estimen aquestes xifres?',
+        'plan_explain_tier_eq5d': 'Nivell assignat: segons el teu últim EQ-5D-5L ({severity}, índex {utility}), s’orienta cap a {tier}.',
+        'plan_explain_tier_default': 'Nivell assignat: s’usa la referència inicial d’impacte lleu ({tier}) fins que completis el qüestionari EQ-5D (15 s).',
+        'plan_explain_aid_saad': 'Forquilla d’ajut públic (SAAD 2026): el mínim correspon a la prestació per cures familiars (PECEF) i el màxim a la prestació vinculada a servei professional (PEVS).',
+        'plan_explain_aid_33': 'Suport públic: valoració mensual orientativa de deduccions fiscals (≥33% discapacitat), descomptes de mobilitat i convocatòries PUA.',
+        'plan_explain_aid_ela3': 'Suport públic: prestació estatal Llei ELA (fins a 9.859 €/mes) més el complement català per a Grau III+ fins a 14.788,50 €/mes (Decret llei 1/2026).',
+        'plan_explain_bench': 'Pressupost de referència (~{monthly} €/mes ≈ {annual} €/any ÷ 12): mitjana de fisioteràpia, transport, adaptacions i cures familiars assumides segons {source}.',
         'tier_disability_33': 'Certificat ≥33% i ajuts PUA',
         'tier_grado_i': 'Dependència Grau I',
         'tier_grado_i_ii': 'Dependència Grau I–II',
@@ -162,6 +169,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'exp_field_hours': 'Hores d’ajuda familiar (h)',
         'exp_field_desc': 'Nota breu (opcional)',
         'exp_care_rate_hint': 'Les hores familiars es valoren a {rate} €/h (SMI llar RD 126/2026).',
+        'exp_chart_weight_note': 'Les proporcions combinen despeses directes i hores de cura familiar ponderades a {rate} €/h (SMI RD 126/2026).',
 
         'hist_title': 'Historial de cures i despeses',
         'hist_back': 'Tornar',
@@ -180,7 +188,9 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'report_consent_switch': 'Autoritzo generar el resum per al meu equip clínic / treball social',
         'report_research_switch': 'Comparteixo de forma pseudonimitzada les mètriques d’espera per a recerca en polítiques públiques',
         'report_wait_Cost_label': 'Cost assumit durant l’espera ({days} dies)',
-        'report_direct_vs_care': 'Despesa directa: {direct} € · Cures familiars ({hours} h): {care} €',
+        'report_direct_vs_care': 'Despesa directa: {direct} € · Cures familiars ({hours} h × {rate} €/h): {care} €',
+        'report_basis_recorded': 'Base del càlcul: el teu ritme mensual registrat (~{monthly} €/mes ÷ 30,44 dies).',
+        'report_basis_benchmark': 'Base del càlcul: referència de la fase actual (~{monthly} €/mes ÷ 30,44 dies, sense apunts propis encara).',
         'report_policy_comparison': 'Estimació a Catalunya: esperar 261 dies suposa ~{avg_eur} €, enfront de ~{goal_eur} € si es compleix el Pla Cura (60 dies) — estalvi familiar de {saved_eur} €.',
         'report_btn_copy': 'Copiar resum per a consulta',
         'report_copied_toast': 'Resum copiat al porta-retalls',
@@ -291,6 +301,13 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'plan_public_aid_label': 'Apoyo público mensual estimado ({tier})',
         'plan_benchmark_label': 'Gasto medio de referencia en esta etapa',
         'plan_source_note': 'Fuente orientativa: {source} · No sustituye la valoración social oficial.',
+        'plan_explain_toggle': '¿Cómo se estiman estas cifras?',
+        'plan_explain_tier_eq5d': 'Nivel asignado: según tu último EQ-5D-5L ({severity}, índice {utility}), se orienta hacia {tier}.',
+        'plan_explain_tier_default': 'Nivel asignado: se usa la referencia inicial de impacto leve ({tier}) hasta que completes el cuestionario EQ-5D (15 s).',
+        'plan_explain_aid_saad': 'Horquilla de ayuda pública (SAAD 2026): el mínimo corresponde a cuidados en el entorno familiar (PECEF) y el máximo a prestación vinculada a servicio profesional (PEVS).',
+        'plan_explain_aid_33': 'Apoyo público: estimación mensual orientativa de deducciones fiscales (≥33% discapacidad), transporte y ayudas PUA.',
+        'plan_explain_aid_ela3': 'Apoyo público: prestación estatal Ley ELA (hasta 9.859 €/mes) más el complemento catalán para Grado III+ hasta 14.788,50 €/mes (Decret llei 1/2026).',
+        'plan_explain_bench': 'Presupuesto de referencia (~{monthly} €/mes ≈ {annual} €/año ÷ 12): media de fisioterapia, transporte, adaptaciones y cuidados familiares según {source}.',
         'tier_disability_33': 'Certificado ≥33% y ayudas PUA',
         'tier_grado_i': 'Dependencia Grado I',
         'tier_grado_i_ii': 'Dependencia Grado I–II',
@@ -337,6 +354,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'exp_field_hours': 'Horas de ayuda familiar (h)',
         'exp_field_desc': 'Nota breve (opcional)',
         'exp_care_rate_hint': 'Las horas familiares se valoran a {rate} €/h (SMI hogar RD 126/2026).',
+        'exp_chart_weight_note': 'Las proporciones combinan gastos directos y horas de cuidado familiar ponderadas a {rate} €/h (SMI RD 126/2026).',
 
         'hist_title': 'Historial de cuidados y gastos',
         'hist_back': 'Volver',
@@ -354,7 +372,9 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'report_consent_switch': 'Autorizo generar el resumen para mi equipo clínico / trabajo social',
         'report_research_switch': 'Comparto de forma seudonimizada las métricas de espera para investigación en políticas públicas',
         'report_wait_Cost_label': 'Coste asumido durante la espera ({days} días)',
-        'report_direct_vs_care': 'Gasto directo: {direct} € · Cuidados familiares ({hours} h): {care} €',
+        'report_direct_vs_care': 'Gasto directo: {direct} € · Cuidados familiares ({hours} h × {rate} €/h): {care} €',
+        'report_basis_recorded': 'Base del cálculo: tu ritmo mensual registrado (~{monthly} €/mes ÷ 30,44 días).',
+        'report_basis_benchmark': 'Base del cálculo: referencia de la etapa actual (~{monthly} €/mes ÷ 30,44 días, aún sin apuntes propios).',
         'report_policy_comparison': 'Estimación en Cataluña: esperar 261 días supone ~{avg_eur} €, frente a ~{goal_eur} € si se cumple el Pla Cura (60 días) — ahorro familiar de {saved_eur} €.',
         'report_btn_copy': 'Copiar resumen para consulta',
         'report_copied_toast': 'Resumen copiado al portapapeles',
@@ -465,6 +485,13 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'plan_public_aid_label': 'Estimated monthly public support ({tier})',
         'plan_benchmark_label': 'Reference monthly care budget at this stage',
         'plan_source_note': 'Reference source: {source} · Does not replace official social assessment.',
+        'plan_explain_toggle': 'How are these figures estimated?',
+        'plan_explain_tier_eq5d': 'Assigned tier: based on your latest EQ-5D-5L check-in ({severity}, index {utility}), mapped to {tier}.',
+        'plan_explain_tier_default': 'Assigned tier: using the default mild-impact baseline ({tier}) until you complete the 15 s EQ-5D check-in.',
+        'plan_explain_aid_saad': 'Public support range (SAAD 2026): lower bound = family caregiver allowance (PECEF); upper bound = linked professional care service allowance (PEVS).',
+        'plan_explain_aid_33': 'Public support: orientative monthly value of ≥33% Disability Certificate tax relief, mobility discounts, and PUA equipment grants.',
+        'plan_explain_aid_ela3': 'Public support: State ALS Law benefit (up to 9,859 €/mo) plus Catalonia’s Grade III+ supplement up to 14,788.50 €/mo (Decree-Law 1/2026).',
+        'plan_explain_bench': 'Reference budget (~{monthly} €/mo ≈ {annual} €/yr ÷ 12): average family-assumed rehab, transport, home adaptation, and informal care reported in {source}.',
         'tier_disability_33': '≥33% Certificate & PUA grants',
         'tier_grado_i': 'Dependency Grade I',
         'tier_grado_i_ii': 'Dependency Grade I–II',
@@ -511,6 +538,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'exp_field_hours': 'Family care hours (h)',
         'exp_field_desc': 'Short note (optional)',
         'exp_care_rate_hint': 'Family care hours are valued at {rate} €/h (RD 126/2026 minimum wage).',
+        'exp_chart_weight_note': 'Proportions combine direct expenses and family care hours weighted at {rate} €/h (SMI RD 126/2026).',
 
         'hist_title': 'Care & expense history',
         'hist_back': 'Back',
@@ -528,7 +556,9 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'report_consent_switch': 'Allow generating summary for my clinical / social work team',
         'report_research_switch': 'Share pseudonymized waiting metrics for public policy research',
         'report_wait_Cost_label': 'Assumed cost while waiting ({days} days)',
-        'report_direct_vs_care': 'Out-of-pocket: {direct} € · Family care ({hours} h): {care} €',
+        'report_direct_vs_care': 'Out-of-pocket: {direct} € · Family care ({hours} h × {rate} €/h): {care} €',
+        'report_basis_recorded': 'Calculation basis: your recorded monthly pace (~{monthly} €/mo ÷ 30.44 days).',
+        'report_basis_benchmark': 'Calculation basis: current stage reference (~{monthly} €/mo ÷ 30.44 days, no personal entries yet).',
         'report_policy_comparison': 'Catalonia benchmark: a 261-day wait represents ~{avg_eur} €, vs ~{goal_eur} € under the 60-day Pla Cura target — saving families {saved_eur} €.',
         'report_btn_copy': 'Copy summary for consultation',
         'report_copied_toast': 'Summary copied to clipboard',
@@ -566,6 +596,8 @@ def format_social_worker_report(snapshot: dict, lang: str = 'ca') -> str:
         lines.append(
             f"• EQ-5D-5L: {eq['profile']} | Utility ES: {eq['utility']} ({sev_txt})"
         )
+    rate_val = wait.get('care_hourly_rate', 9.55)
+    rate_str = f"{rate_val:.2f}"
     if wait['has_aid_application']:
         direct_str = f"{wait['assumed_direct_eur']:.2f}"
         care_str = f"{wait['assumed_care_eur']:.2f}"
@@ -574,6 +606,7 @@ def format_social_worker_report(snapshot: dict, lang: str = 'ca') -> str:
             lang,
             direct=direct_str,
             hours=wait['assumed_care_hours'],
+            rate=rate_str,
             care=care_str,
         )
         lines.append(
@@ -582,6 +615,8 @@ def format_social_worker_report(snapshot: dict, lang: str = 'ca') -> str:
         )
         lines.append(f"  - {detail_line}")
 
+    basis_key = 'report_basis_benchmark' if wait.get('using_benchmark_fallback', True) else 'report_basis_recorded'
+    basis_line = ct(basis_key, lang, monthly=f"{wait['effective_monthly_eur']:.0f}")
     policy_line = ct(
         'report_policy_comparison',
         lang,
@@ -589,5 +624,6 @@ def format_social_worker_report(snapshot: dict, lang: str = 'ca') -> str:
         goal_eur=f"{wait['projected_60d_pla_cura_eur']:.0f}",
         saved_eur=f"{wait['pla_cura_savings_eur']:.0f}",
     )
-    lines.append(f"• {policy_line}")
+    lines.append(f"• {basis_line}")
+    lines.append(f"  - {policy_line}")
     return '\n'.join(lines)

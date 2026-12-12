@@ -87,6 +87,7 @@ class CostsPage:
         self._hist_end: str = ''
         self._hist_cat: str = 'all'
 
+        self._plan_info_open = False
         self._report_expanded = False
 
         self._body = ft.Column(spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
@@ -549,13 +550,19 @@ class CostsPage:
     def _build_benchmark_tiles(self, snap: dict) -> ft.Control:
         lang = self.lang
         bm = snap['benchmark']
-        tier_label = ct(f"tier_{bm['suggested_aid_tier']}", lang)
+        eq = snap.get('eq5d')
+        tier_key = bm['suggested_aid_tier']
+        tier_label = ct(f'tier_{tier_key}', lang)
         source_label = ct(f"source_{bm['source_code']}", lang)
 
         aid_min = int(bm['public_aid_min_monthly_eur'])
         aid_max = int(bm['public_aid_max_monthly_eur'])
         aid_range_str = f'{aid_min} – {aid_max} €/m' if aid_min > 0 else f'≤ {aid_max} €/m'
         bench_str = f"~ {int(bm['benchmark_monthly_eur'])} €/m"
+
+        def _toggle_plan_info(_e):
+            self._plan_info_open = not self._plan_info_open
+            self.refresh()
 
         def _tile(icon, icon_col, title_txt, val_txt):
             return make_card(
@@ -586,32 +593,100 @@ class CostsPage:
                 padding=10,
             )
 
-        return ft.Column(
-            [
-                ft.Row(
+        children: list[ft.Control] = [
+            ft.Row(
+                [
+                    _tile(
+                        ft.Icons.SHIELD_OUTLINED,
+                        ACCENT,
+                        ct('plan_public_aid_label', lang, tier=tier_label),
+                        aid_range_str,
+                    ),
+                    _tile(
+                        ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED,
+                        SUN_ICON_COLOR,
+                        ct('plan_benchmark_label', lang),
+                        bench_str,
+                    ),
+                ],
+                spacing=10,
+            ),
+            ft.Text(
+                ct('plan_source_note', lang, source=source_label),
+                size=11,
+                color=ft.Colors.WHITE_54,
+                text_align=ft.TextAlign.CENTER,
+            ),
+            ft.Container(
+                on_click=_toggle_plan_info,
+                padding=ft.Padding.symmetric(vertical=2),
+                content=ft.Row(
                     [
-                        _tile(
-                            ft.Icons.SHIELD_OUTLINED,
-                            ACCENT,
-                            ct('plan_public_aid_label', lang, tier=tier_label),
-                            aid_range_str,
+                        ft.Icon(ft.Icons.INFO_OUTLINE_ROUNDED, size=14, color=ICON_COLOR),
+                        ft.Text(
+                            ct('plan_explain_toggle', lang),
+                            size=11,
+                            weight=ft.FontWeight.W_500,
+                            color=ICON_COLOR,
                         ),
-                        _tile(
-                            ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED,
-                            SUN_ICON_COLOR,
-                            ct('plan_benchmark_label', lang),
-                            bench_str,
+                        ft.Icon(
+                            ft.Icons.EXPAND_LESS_ROUNDED if self._plan_info_open else ft.Icons.EXPAND_MORE_ROUNDED,
+                            size=16,
+                            color=ICON_COLOR,
                         ),
                     ],
-                    spacing=10,
+                    spacing=4,
+                    alignment=ft.MainAxisAlignment.CENTER,
                 ),
-                ft.Text(
-                    ct('plan_source_note', lang, source=source_label),
-                    size=11,
-                    color=ft.Colors.WHITE_54,
-                    text_align=ft.TextAlign.CENTER,
-                ),
-            ],
+            ),
+        ]
+
+        if self._plan_info_open:
+            if eq:
+                tier_explain = ct(
+                    'plan_explain_tier_eq5d',
+                    lang,
+                    severity=ct(f"severity_{eq['severity']}", lang),
+                    utility=f"{eq['utility']:.2f}",
+                    tier=tier_label,
+                )
+            else:
+                tier_explain = ct('plan_explain_tier_default', lang, tier=tier_label)
+
+            if tier_key == 'disability_33':
+                aid_explain = ct('plan_explain_aid_33', lang)
+            elif tier_key == 'grado_iii_plus':
+                aid_explain = ct('plan_explain_aid_ela3', lang)
+            else:
+                aid_explain = ct('plan_explain_aid_saad', lang)
+
+            bench_explain = ct(
+                'plan_explain_bench',
+                lang,
+                monthly=int(bm['benchmark_monthly_eur']),
+                annual=int(bm['benchmark_annual_eur']),
+                source=source_label,
+            )
+
+            children.append(
+                ft.Container(
+                    padding=12,
+                    border_radius=12,
+                    bgcolor='#1A2ED1BA',
+                    border=ft.Border.all(1, BORDER_COLOR),
+                    content=ft.Column(
+                        [
+                            ft.Text(f'• {tier_explain}', size=11, color=ft.Colors.WHITE_70),
+                            ft.Text(f'• {aid_explain}', size=11, color=ft.Colors.WHITE_70),
+                            ft.Text(f'• {bench_explain}', size=11, color=ft.Colors.WHITE_70),
+                        ],
+                        spacing=4,
+                    ),
+                )
+            )
+
+        return ft.Column(
+            children,
             spacing=4,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
@@ -928,6 +1003,14 @@ class CostsPage:
                 )
                 self._strip_pie_legend_amounts(chart_ctrl)
                 blocks.append(ft.Container(chart_ctrl, padding=ft.Padding.symmetric(vertical=4)))
+                blocks.append(
+                    ft.Text(
+                        ct('exp_chart_weight_note', lang, rate=f"{exp_sum['care_hourly_rate']:.2f}"),
+                        size=11,
+                        color=ft.Colors.WHITE_54,
+                        text_align=ft.TextAlign.CENTER,
+                    )
+                )
             except Exception:
                 pass
 
@@ -1292,6 +1375,8 @@ class CostsPage:
                 ft.Text(ct('report_consent_warning', lang), size=12, color='#F4C56A')
             )
         else:
+            rate_str = f"{wait.get('care_hourly_rate', LEGAL_CARE_HOURLY_EUR):.2f}"
+            basis_key = 'report_basis_benchmark' if wait.get('using_benchmark_fallback', True) else 'report_basis_recorded'
             detail_controls.extend(
                 [
                     ft.Container(
@@ -1318,12 +1403,18 @@ class CostsPage:
                                         lang,
                                         direct=f"{wait['assumed_direct_eur']:.2f}",
                                         hours=wait['assumed_care_hours'],
+                                        rate=rate_str,
                                         care=f"{wait['assumed_care_eur']:.2f}",
                                     ),
                                     size=12,
                                     color=ft.Colors.WHITE_70,
                                 ),
                                 ft.Divider(height=10, color=DIVIDER_COLOR),
+                                ft.Text(
+                                    ct(basis_key, lang, monthly=f"{wait['effective_monthly_eur']:.0f}"),
+                                    size=11,
+                                    color=ICON_COLOR,
+                                ),
                                 ft.Text(
                                     ct(
                                         'report_policy_comparison',
