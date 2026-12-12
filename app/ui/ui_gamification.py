@@ -7,6 +7,17 @@ from app.config import ACCENT, BORDER_COLOR, SUN_ICON_COLOR
 from app.translations import t
 
 
+def _two_lines(title):
+    """Badge names on exactly two lines, split at the space nearest the middle ("Serene / Horizon",
+    "Faro de / calma"), so every tile has the same height in every language and the badges, names and
+    day labels line up in a row."""
+    words = title.split()
+    if len(words) < 2:
+        return title + '\n'
+    cut = min(range(1, len(words)), key=lambda i: abs(len(' '.join(words[:i])) - len(' '.join(words[i:]))))
+    return ' '.join(words[:cut]) + '\n' + ' '.join(words[cut:])
+
+
 def _badge_tile(badge, lang):
     unlocked = badge['unlocked']
     days = badge['days']
@@ -47,7 +58,7 @@ def _badge_tile(badge, lang):
             [
                 circle,
                 ft.Text(
-                    title,
+                    _two_lines(title),
                     size=11,
                     weight=ft.FontWeight.W_600 if unlocked else ft.FontWeight.NORMAL,
                     color=ft.Colors.WHITE if unlocked else ft.Colors.WHITE_60,
@@ -146,6 +157,8 @@ def build_gamification_card(ui, summary, lang):
         spacing=8,
         run_spacing=12,
         alignment=ft.MainAxisAlignment.CENTER,
+        # top, not centre: a taller tile (e.g. a name in large system font) never pushes its badge out of line
+        vertical_alignment=ft.CrossAxisAlignment.START,
     )
 
     return ui.widget(

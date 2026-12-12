@@ -444,8 +444,11 @@ class EvolutionPage:
         theme = ChartTheme.on_dark()
         series = [Series(t('evolution_fatigue', lang), [fatigue_at(d) for d in dates], x=dates, color=ACCENT)]
         if fc:
-            series.append(Series(t('evolution_forecast', lang), [forecast_at(d) for d in dates], x=dates,
-                                 color=SUN_ICON_COLOR, dash=True, show_points=False))
+            forecast = [forecast_at(d) for d in dates]
+            # a single forecast (the first days) has no line to draw: show it as a point instead
+            few = sum(v is not None for v in forecast) < 2
+            series.append(Series(t('evolution_forecast', lang), forecast, x=dates,
+                                 color=SUN_ICON_COLOR, dash=True, show_points=few))
         fatigue_chart = (
             line_chart(series, title=t('evolution_fatigue_chart', lang), theme=theme, height=CHART_HEIGHT,
                        y_min=1, y_max=10, value_format=fmt.number(1),

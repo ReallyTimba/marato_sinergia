@@ -1,10 +1,8 @@
 """Timeline of events (one-off and with a duration)."""
 from __future__ import annotations
 
-from typing import Mapping
-
 from datetime import date, datetime, timedelta
-from typing import Callable, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 import flet as ft
 

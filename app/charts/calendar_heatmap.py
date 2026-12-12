@@ -1,10 +1,8 @@
 """Calendar heatmap: one cell per day, grouped by weeks."""
 from __future__ import annotations
 
-from typing import Mapping
-
 from datetime import date, timedelta
-from typing import Callable, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 import flet as ft
 

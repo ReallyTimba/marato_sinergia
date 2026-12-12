@@ -341,6 +341,10 @@ class Database:
         cls._cipher = cipher
 
     @classmethod
+    def get_cipher(cls):
+        return cls._cipher
+
+    @classmethod
     def _require_cipher(cls, table):
         if cls._cipher is None:
             raise RuntimeError(f"'{table}' holds health data and the encryption key is not loaded: "

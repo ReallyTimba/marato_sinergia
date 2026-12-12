@@ -216,6 +216,50 @@ def main():
         check('evolution screen renders demo and real data in ca / es / en, every range', True)
         reset()
 
+    print('first days (still learning the usual level)')
+    try:
+        from app.ui.prediction_card import PredictionCard
+        from app.ui.ui_screens import ConsentScreen
+    except ImportError:
+        print('  (flet not installed: not checked)')
+    else:
+        reset()
+        Database.save_day('daily_log', day(0).isoformat(), fatigue=8)
+        v = service.refresh(day(0))
+        card = PredictionCard('en', on_log=lambda e: None)
+        card.show(v)
+        texts = [c.controls[1].value for c in card.items.controls]
+        check(f"1 day logged: no 'normal day for you' and no 'more tiring than usual' ({texts})",
+              v['learning'] and not card.relative.visible and not any('usual' in x for x in texts))
+        for i in range(1, 4):
+            Database.save_day('daily_log', day(i).isoformat(), fatigue=5)
+            v = service.refresh(day(i))
+        card.show(v)
+        check('after 3 days the usual level is shown again', not v['learning'] and card.relative.visible)
+        reset()
+
+        print('first-launch consent')
+
+        class ConsentApp:
+            class page:
+                navigation_bar = None
+
+        Database.DB_FILE = os.path.join(tempfile.mkdtemp(), 'consent.db1')
+        Database.initialize()
+        done = []
+        screen = ConsentScreen(ConsentApp(), on_complete=lambda: done.append(1), lang='en')
+        screen._save_and_continue(None)
+        check('nothing saved before the required switch is on', not done and not any(Database.get_consents().values()))
+        screen.consent_switch.value = True
+        screen.optional_switches['weather_location'].value = True
+        screen._save_and_continue(None)
+        c = Database.get_consents()
+        check(f'only what was chosen is granted: {c}',
+              done and c == {'health_data': True, 'weather_location': True,
+                             'share_professional': False, 'research': False})
+        check('optional switches start off (opt-in)', all(not sw.value for sw in
+              ConsentScreen(ConsentApp(), on_complete=lambda: None, lang='ca').optional_switches.values()))
+
     print('card')
     try:
         from app.ui.prediction_card import PredictionCard
@@ -239,6 +283,11 @@ def main():
         lacking = [k for k in reason_keys if k not in REASON_ICONS or
                    any(f'pred_reason_{k}' not in TRANSLATIONS[lang] for lang in ('ca', 'es', 'en'))]
         check(f'every reason the model can give has an icon and ca/es/en texts {lacking or ""}', not lacking)
+        from app import gamification
+        from app.ui.ui_gamification import _two_lines
+        bad = [(lang, m) for lang in ('ca', 'es', 'en') for m in gamification.MILESTONES
+               if _two_lines(TRANSLATIONS[lang][f'badge_{m}_title']).count('\n') != 1]
+        check('every badge name takes exactly two lines in ca / es / en (badges stay in line)', not bad)
         missing = [k for k in TRANSLATIONS['en'] if k.startswith('pred_') and
                    any(k not in TRANSLATIONS[lang] for lang in ('ca', 'es'))]
         check('every pred_ text is translated', not missing)
