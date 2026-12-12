@@ -1,10 +1,12 @@
 # app/costs/aids.py
 """
-补助申请进度追踪与申请时机规则引擎（纯逻辑，不依赖数据库和 UI）
-政策基准（见挑战赛 PPT 第 6-7 页）：
-  - 60 天：加泰罗尼亚 Pla Cura 目标等待期
-  - 180 天：西班牙法律规定的审批上限
-  - 261 天：加泰罗尼亚现实平均等待天数
+Aid application waiting-time tracker and timing recommendation rules engine
+(pure Python logic, independent of database and UI).
+
+Policy benchmarks (official challenge slides 6-7):
+  - 60 days: Catalonia Pla Cura target resolution period
+  - 180 days: Statutory maximum resolution period under Spanish law
+  - 261 days: Observed average waiting time in Catalonia
 """
 from __future__ import annotations
 
@@ -25,8 +27,8 @@ def _parse_date(d: str | datetime.date | None) -> datetime.date | None:
 
 def analyze_aid_wait(aid: dict, today: str | None = None) -> dict:
     """
-    计算单条补助记录的等待天数与政策超期状态。
-    输入 aid 字典结构对齐 Database.TABLES['aids']。
+    Compute waiting days and policy milestone status for a single aid row.
+    Input dictionary matches `Database.TABLES['aids']`.
     """
     today_dt = _parse_date(today) or datetime.date.today()
     applied_dt = _parse_date(aid.get('applied_on'))
@@ -41,18 +43,18 @@ def analyze_aid_wait(aid: dict, today: str | None = None) -> dict:
             'is_overdue_legal': False,
         }
 
-    # 若已出结果（获批或被拒）且填了获批日期，等待天数定格在获批日；否则算到今天
+    # Once resolved (granted or denied) with a resolution date, freeze waiting days at resolved_on; otherwise count up to today
     end_dt = resolved_dt if (resolved_dt and status != 'pending') else today_dt
     days_waited = max(0, (end_dt - applied_dt).days)
 
     if days_waited > CATALONIA_AVG_WAIT_DAYS:
-        milestone = 'over_cat_average'     # > 261 天
+        milestone = 'over_cat_average'     # > 261 days
     elif days_waited > LEGAL_MAX_WAIT_DAYS:
-        milestone = 'over_legal_limit'     # 181 .. 261 天（超法定上限）
+        milestone = 'over_legal_limit'     # 181 .. 261 days (exceeds statutory limit)
     elif days_waited > PLA_CURA_TARGET_DAYS:
-        milestone = 'over_pla_cura'        # 61 .. 180 天（超 Pla Cura 目标）
+        milestone = 'over_pla_cura'        # 61 .. 180 days (exceeds Pla Cura target)
     else:
-        milestone = 'within_pla_cura'      # <= 60 天
+        milestone = 'within_pla_cura'      # <= 60 days
 
     return {
         **aid,
@@ -64,16 +66,16 @@ def analyze_aid_wait(aid: dict, today: str | None = None) -> dict:
 
 def summarize_aids(aids_rows: list[dict], today: str | None = None) -> dict:
     """
-    汇总用户所有的补助记录，提取最早等待起点（供计算器算等待期垫付成本）。
+    Summarize all aid applications and extract earliest start dates for waiting-period cost calculations.
     """
     analyzed = [analyze_aid_wait(r, today=today) for r in aids_rows]
     pending = [a for a in analyzed if a.get('status') == 'pending']
     granted = [a for a in analyzed if a.get('status') == 'granted']
 
-    # 总获批月度补贴额（EUR/月）
+    # Total granted monthly public support (EUR/month)
     monthly_granted_eur = sum(float(a.get('amount') or 0) for a in granted)
 
-    # 找到最早申请日期（历史全部 & 当前仍在排队的申请），用于后续统计“等待期家庭累计垫付成本”
+    # Earliest application dates (all-time and currently pending) for assumed waiting-cost calculations
     applied_dates = [a['applied_on'] for a in analyzed if a.get('applied_on')]
     earliest_applied = min(applied_dates) if applied_dates else None
 
@@ -98,15 +100,15 @@ def _check_post_grant_worsening(
     dep_aids: list[dict],
 ) -> tuple[bool, list[str]]:
     """
-    判断在依赖补助【获批之后】，患者是否又新做过更差的 EQ-5D 自评。
-    - 刚点“标记今日获批”时，尚无获批后的新自评 -> 返回 (False, [])，不误弹调级提醒；
-    - 获批后若再次自评且较获批时基线（或获批后首次自评）发生显著恶化 -> 返回 (True, worsened_dims)。
+    Check whether the patient recorded a worse EQ-5D check-in AFTER a dependency aid was granted.
+    - Right after marking an aid granted (no post-grant check-in yet) -> returns (False, []).
+    - If a subsequent check-in shows clinically meaningful decline vs. the grant-time baseline -> returns (True, dims).
     """
     granted_deps = [a for a in dep_aids if a.get('status') == 'granted']
     if not granted_deps or not eq5d_result:
         return False, []
 
-    # 兼容未传 eq5d_history 的纯函数单测调用
+    # Backwards-compatible fallback for unit tests that do not pass eq5d_history
     if eq5d_history is None:
         return bool(eq5d_result.get('worsened')), list(eq5d_result.get('worsened_dims') or [])
 
@@ -132,7 +134,7 @@ def _check_post_grant_worsening(
                 return True
             if eq_date < res_date:
                 return False
-            # 同一天内（如路演现场演示）：比较精确时间戳
+            # Same calendar day (e.g. live demo): compare high-precision timestamps
             return bool(eq_ts and res_ts and eq_ts > res_ts)
         return bool(eq_ts and res_ts and eq_ts > res_ts)
 
@@ -169,8 +171,8 @@ def get_aid_recommendations(
     eq5d_history: list[dict] | None = None,
 ) -> list[dict]:
     """
-    核心补助顾问引擎：判断【何时申请】、【申请哪种】、【是否需要调级或催办】。
-    返回列表格式对齐 ml/daily/runtime.py：
+    Core aid advisor engine: determines WHEN to apply, WHICH aid to consider, and WHEN to request a grade review or follow-up.
+    Output format aligns with `ml/daily/runtime.py` alerts:
       [{'code': str, 'level': 'info'|'medium'|'high', 'because': list[str]}, ...]
     """
     disease = (disease_type or 'em').lower()
@@ -188,7 +190,7 @@ def get_aid_recommendations(
     has_granted_dependency = any(a.get('status') == 'granted' for a in dep_aids)
     has_pending_dependency = any(a.get('status') == 'pending' for a in dep_aids)
 
-    # 检查近期日常打卡是否有持续高疲劳（>= HIGH_FATIGUE_THRESHOLD 分的天数 >= 5 天）
+    # Check recent daily_log entries for frequent high fatigue (>= HIGH_FATIGUE_THRESHOLD on >= 5 days)
     high_fatigue_recently = False
     if recent_daily_logs:
         high_days = sum(
@@ -199,7 +201,7 @@ def get_aid_recommendations(
 
     recs: list[dict] = []
 
-    # --- 规则 1：ELA（渐冻症）快速通道最高优提醒（PPT 第 6, 8, 11 页）---
+    # --- Rule 1: ALS (ELA) priority fast-track & Grade III+ support (slides 6, 8, 11) ---
     if disease == 'ela':
         if not has_dependency or not has_disability:
             recs.append({
@@ -208,7 +210,7 @@ def get_aid_recommendations(
                 'because': ['disease_ela_rapid_progression', 'ela_grau_iii_plus_support'],
             })
 
-    # 如果用户还没做过 EQ-5D 测评，温和引导先花 15 秒自测（但依然检查已有申请是否超期）
+    # If no EQ-5D check-in exists yet, gently invite a 15-second check-in (still checking pending-aid delays below)
     if not eq5d_result:
         recs.append({
             'code': 'complete_eq5d_first',
@@ -217,12 +219,12 @@ def get_aid_recommendations(
         })
     else:
         severity = eq5d_result['severity']          # 'none' | 'mild' | 'moderate' | 'severe'
-        adl_impact = eq5d_result['adl_impact']      # 行动与自理最高分 (1..5)
-        worsened = eq5d_result['worsened']          # 是否比上次显著恶化 (MID >= 0.07)
+        adl_impact = eq5d_result['adl_impact']      # Peak mobility / self-care score (1..5)
+        worsened = eq5d_result['worsened']          # Clinically meaningful decline (MID >= 0.07)
         worsened_dims = eq5d_result['worsened_dims']
 
-        # --- 规则 2：残疾证 (Certificado de Discapacidad >=33%) 早期提醒 ---
-        # 不用等到卧床，只要有轻度以上受限或慢性高疲劳，就建议申请以获税务/职场/辅具保护
+        # --- Rule 2: Early Disability Certificate (>= 33%) guidance ---
+        # Severe motor loss is not required; mild impact or chronic fatigue unlocks tax, workplace, and PUA benefits
         if not has_disability and (severity != 'none' or high_fatigue_recently):
             reasons = []
             if severity != 'none':
@@ -236,10 +238,10 @@ def get_aid_recommendations(
                 'because': reasons,
             })
 
-        # --- 规则 3：依赖护理补助 (Ley de Dependencia) 提前量预警 ---
+        # --- Rule 3: Dependency Law (Ley de Dependencia) lead-time warning ---
         if not has_dependency and disease != 'ela':
             if adl_impact >= 3 or severity in ('moderate', 'severe'):
-                # 行动或洗澡穿衣已达中重度困难（或整体受限达中重度）-> 立即正式提交申请
+                # Moderate/severe ADL or overall functional impact -> apply now
                 primary_reason = (
                     f'adl_limitation_level_{adl_impact}'
                     if adl_impact >= 3
@@ -254,7 +256,7 @@ def get_aid_recommendations(
                     ],
                 })
             elif adl_impact == 2:
-                # 黄金提前量逻辑：刚出现轻度行动/自理吃力 (2分)，提醒趁早找 CAP 社工建档排队！
+                # Early lead-time rule: slight mobility/self-care effort (level 2) -> consult CAP social work ahead of the 261-day wait
                 recs.append({
                     'code': 'prepare_dependency_early',
                     'level': 'medium',
@@ -264,7 +266,7 @@ def get_aid_recommendations(
                     ],
                 })
 
-        # --- 规则 4：已获批依赖补助后，新自评较获批时显著恶化（且未交新申请）-> 建议调级 (Revisió de grau) ---
+        # --- Rule 4: Granted dependency aid + post-grant clinical decline (no pending revision) -> Grade Revision (Revisió de grau) ---
         post_worsened, post_dims = _check_post_grant_worsening(eq5d_result, eq5d_history, dep_aids)
         if has_granted_dependency and not has_pending_dependency and post_worsened:
             reasons = ['eq5d_worsened_clinically']
@@ -276,7 +278,7 @@ def get_aid_recommendations(
                 'because': reasons,
             })
 
-        # --- 规则 5：情绪与病友协会支持提醒（EQ-5D 第 5 题 >= 3 分）---
+        # --- Rule 5: Emotional & patient-association support (EQ-5D anxiety/depression >= 3) ---
         if eq5d_result.get('needs_emotional_support'):
             recs.append({
                 'code': 'seek_psychosocial_support',
@@ -284,7 +286,7 @@ def get_aid_recommendations(
                 'because': ['eq5d_anxiety_or_depression_moderate_plus'],
             })
 
-    # --- 规则 6：审批超时催办提醒（针对正在 pending 排队的申请）---
+    # --- Rule 6: Overdue resolution follow-up for pending applications ---
     overdue_legal = [a for a in analyzed_aids if a['is_overdue_legal']]
     overdue_pla_cura = [
         a for a in analyzed_aids

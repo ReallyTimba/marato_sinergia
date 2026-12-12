@@ -1,22 +1,22 @@
 # app/costs/eq5d.py
 """
-EQ-5D-5L 身体状态评估逻辑
-采用 EuroQol 西班牙官方效用权重集 (Ramos-Goñi et al., Value in Health 2018)
+EQ-5D-5L functional health assessment logic.
+Uses the official Spanish EuroQol value set (Ramos-Goñi et al., Value in Health 2018).
 """
 from __future__ import annotations
 
 import datetime
 
 DIMENSIONS = (
-    'mobility',          # MO: 行动能力
-    'self_care',         # SC: 自我照顾
-    'usual_activities',  # UA: 日常活动
-    'pain',              # PD: 疼痛/不适
-    'anxiety',           # AD: 焦虑/抑郁
+    'mobility',          # MO: mobility
+    'self_care',         # SC: self-care
+    'usual_activities',  # UA: usual activities
+    'pain',              # PD: pain / discomfort
+    'anxiety',           # AD: anxiety / depression
 )
 
-# 西班牙官方 EQ-5D-5L 扣分权重表 (Level 1..5 对应的效用扣减值)
-# 来源: Ramos-Goñi JM et al. (2018), Value in Health 21(5):596-604
+# Official Spanish EQ-5D-5L utility decrements for levels 1..5
+# Source: Ramos-Goñi JM et al. (2018), Value in Health 21(5):596-604
 SPANISH_DECREMENTS = {
     'mobility':         (0.000, 0.084, 0.099, 0.249, 0.337),
     'self_care':        (0.000, 0.050, 0.053, 0.164, 0.196),
@@ -25,14 +25,14 @@ SPANISH_DECREMENTS = {
     'anxiety':          (0.000, 0.081, 0.128, 0.270, 0.348),
 }
 
-# 最小临床重要差异 (Minimally Important Difference, MID ≈ 0.07)
+# Minimally Important Difference (MID ≈ 0.07)
 MID_THRESHOLD = 0.07
-# 持续高疲劳复评阈值（设为 6.0：兼顾慢性疲劳患者适应症状后评分偏低的情况，且与主模型高疲劳口径一致）
+# Sustained high-fatigue reassessment cut-off (6.0 accounts for chronic-fatigue adaptation and aligns with ml/daily)
 HIGH_FATIGUE_THRESHOLD = 6.0
 
 
 def validate_scores(scores: dict) -> dict[str, int]:
-    """确保 5 个维度的分数都在 1..5 整数范围内（对未填的 None 安全兜底为 1）。"""
+    """Clamp all 5 dimension scores to integers in 1..5 (defaulting missing/None entries to 1)."""
     result = {}
     for dim in DIMENSIONS:
         raw = scores.get(dim)
@@ -42,8 +42,8 @@ def validate_scores(scores: dict) -> dict[str, int]:
 
 def spanish_utility_index(scores: dict) -> float:
     """
-    计算西班牙官方 EQ-5D-5L 健康效用指数 (Utility Index)。
-    范围：1.000 (完全健康 '11111') 到 -0.416 (极度受限 '55555')。
+    Compute the official Spanish EQ-5D-5L health utility index.
+    Range: 1.000 (full health '11111') down to -0.416 (worst state '55555').
     """
     clean = validate_scores(scores)
     loss = sum(SPANISH_DECREMENTS[dim][clean[dim] - 1] for dim in DIMENSIONS)
@@ -52,17 +52,18 @@ def spanish_utility_index(scores: dict) -> float:
 
 def evaluate_eq5d(current: dict, previous: dict | None = None) -> dict:
     """
-    评估当前 EQ-5D-5L 状态，输出官方五位状态码、西班牙效用指数、受限分级及恶化判定。
+    Evaluate an EQ-5D-5L state and return its 5-digit profile, Spanish utility index,
+    functional severity tier, and clinically meaningful worsening vs. `previous`.
     """
     scores = validate_scores(current)
-    profile = ''.join(str(scores[d]) for d in DIMENSIONS)  # 官方五位码，如 '23221'
-    utility = spanish_utility_index(scores)                # 官方效用值，如 0.684
-    lss = sum(scores.values())                             # 维度总和 (5..25)
+    profile = ''.join(str(scores[d]) for d in DIMENSIONS)  # 5-digit state code, e.g. '23221'
+    utility = spanish_utility_index(scores)                # Spanish utility index, e.g. 0.684
+    lss = sum(scores.values())                             # Level sum score (5..25)
 
-    # 行动与自理最高受限等级（直接对应西班牙依赖法 BVD 核心评估项）
+    # Peak limitation across mobility & self-care (core BVD criteria under Spain's Dependency Law)
     adl_impact = max(scores['mobility'], scores['self_care'])
 
-    # 结合西班牙效用值与功能维度划分受限程度（用于匹配成本基准与补助建议）
+    # Map Spanish utility + functional dimensions to a severity tier for cost & aid guidance
     if lss == 5:
         severity = 'none'
     elif utility < 0.50 or adl_impact >= 4 or max(scores.values()) == 5:
@@ -72,25 +73,25 @@ def evaluate_eq5d(current: dict, previous: dict | None = None) -> dict:
     else:
         severity = 'mild'
 
-    # 基于临床 MID (0.07) 和 Pareto 恶化原则判定是否比上次显著变差
+    # Detect clinically meaningful decline using MID (0.07) or crossing into moderate+ ADL limitation
     worsened = False
     worsened_dims = []
     utility_change = 0.0
     if previous:
         prev_scores = validate_scores(previous)
         prev_utility = spanish_utility_index(prev_scores)
-        utility_change = round(utility - prev_utility, 3)  # 负数代表健康效用下降
+        utility_change = round(utility - prev_utility, 3)  # negative means lower health utility
         worsened_dims = [d for d in DIMENSIONS if scores[d] > prev_scores[d]]
         prev_adl = max(prev_scores['mobility'], prev_scores['self_care'])
 
-        # 效用下降达到临床 MID (>=0.07)，或核心自理能力新跨入中重度门槛 (>=3分)
+        # Utility drop >= MID (0.07), or core ADL newly crossing into moderate/severe (>= 3)
         if utility_change <= -MID_THRESHOLD or (adl_impact >= 3 and prev_adl < 3):
             worsened = True
 
     return {
         'scores': scores,
-        'profile': profile,           # 例如 '23221'（写进社工/临床报告非常专业）
-        'utility': utility,           # 西班牙官方效用指数 (1.000 ~ -0.416)
+        'profile': profile,           # e.g. '23221' (ready for clinical / social work summaries)
+        'utility': utility,           # Spanish EQ-5D-5L utility index (1.000 .. -0.416)
         'utility_change': utility_change,
         'severity': severity,         # 'none' | 'mild' | 'moderate' | 'severe'
         'adl_impact': adl_impact,     # 1..5
@@ -105,7 +106,7 @@ def should_reassess(
     recent_daily_logs: list[dict] | None = None,
     today: str | None = None,
 ) -> dict:
-    """判断是否需要温和提醒患者更新一次 15 秒 EQ-5D 评估。"""
+    """Check whether to gently prompt the patient to refresh their 15-second EQ-5D check-in."""
     today_dt = datetime.date.fromisoformat(today) if today else datetime.date.today()
     reasons = []
 

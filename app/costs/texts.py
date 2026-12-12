@@ -1,13 +1,14 @@
 # app/costs/texts.py
 """
-Costs 模块三语词典（ca 加泰罗尼亚语 / es 西班牙语 / en 英语）
-术语严格对齐 Hospital del Mar 官方挑战赛文档，主界面采用温和、低心理压力的支持性措辞。
+Trilingual dictionary for the Costs & Aid Guidance module (ca / es / en).
+Terminology aligns with the official Hospital del Mar challenge brief while using
+supportive, low-stress phrasing on the patient-facing screen.
 """
 from __future__ import annotations
 
 COST_TEXTS: dict[str, dict[str, str]] = {
     # =========================================================================
-    # Català (默认语言，对齐官方 PPT 术语)
+    # Català (default language, aligned with official challenge terminology)
     # =========================================================================
     'ca': {
         'costs_nav': 'Suport i ajuts',
@@ -17,7 +18,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'disease_em': 'Esclerosi múltiple (EM)',
         'disease_ela': 'ELA',
 
-        # --- EQ-5D-5L 快速自评 ---
+        # --- EQ-5D-5L quick check-in ---
         'eq5d_card_title': 'Com et trobes en el dia a dia? (15 s)',
         'eq5d_card_subtitle': 'Escala validada EQ-5D-5L per orientar quan demanar o revisar ajuts.',
         'eq5d_btn_start': 'Actualitzar valoració (15 s)',
@@ -42,14 +43,14 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'severity_moderate': 'Impacte moderat',
         'severity_severe': 'Necessitat alta de suport',
 
-        # 重测温和提示
+        # Gentle reassessment prompt
         'reassess_banner_title': 'Bon moment per actualitzar la teva situació',
         'reassess_never_assessed': 'Completa 5 preguntes ràpides per rebre orientació personalitzada sobre ajuts.',
         'reassess_monthly_check': 'Fa més d’un mes de l’última revisió funcional.',
         'reassess_recent_high_fatigue': 'S’han registrat dies recents amb fatiga elevada al diari.',
         'reassess_symptoms_over_24h': 'Has indicat símptomes de més de 24 hores recentment.',
 
-        # --- 补助顾问建议卡片 (rec_title_* & rec_body_*) ---
+        # --- Aid advisor recommendation cards (rec_title_* & rec_body_*) ---
         'advisor_section_title': 'Orientació personalitzada d’ajuts',
         'advisor_all_good': 'Els teus tràmits estan al dia segons la teva situació actual.',
         'because_prefix': 'Per què t’ho suggerim:',
@@ -81,7 +82,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'rec_title_waiting_over_pla_cura_target': 'En espera de resolució (>60 dies)',
         'rec_body_waiting_over_pla_cura_target': 'Continua anotant les despeses i cures per deixar constància del període d’espera.',
 
-        # --- 可解释原因代码 (because) ---
+        # --- Interpretable reason codes (because) ---
         'reason_disease_ela_rapid_progression': 'L’ELA requereix tramitació preferent sense llista d’espera ordinària',
         'reason_ela_grau_iii_plus_support': 'Accés a la protecció estatal i el complement català per a Grau III+ (Decret llei 1/2026)',
         'reason_eq5d_needed_for_personalized_advice': 'Encara no hi ha cap registre funcional EQ-5D desat',
@@ -108,7 +109,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'reason_can_export_report_for_social_worker': 'Pots aportar el registre objectiu de despeses i espera a la consulta',
         'reason_exceeded_60_days_pla_cura_goal': 'Supera l’objectiu de 60 dies del Pla Cura de Catalunya',
 
-        # --- 温和规划参考卡片 (Benchmark) ---
+        # --- Planning reference tiles (Benchmark) ---
         'plan_card_title': 'Referència orientativa de recursos i suports',
         'plan_public_aid_label': 'Suport públic mensual estimat ({tier})',
         'plan_benchmark_label': 'Despesa mitjana de referència en aquesta fase',
@@ -122,7 +123,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'source_sen_consenso_em': 'Consens EM (SEN / Ministeri de Sanitat)',
         'source_fundacion_luzon_2026': 'Informe Fundació Luzón 2026 i Decret llei 1/2026',
 
-        # --- 补助申请进度追踪 (Aids) ---
+        # --- Aid application tracker (Aids) ---
         'aids_section_title': 'Seguiment de sol·licituds d’ajuts',
         'aids_empty': 'Encara no has registrat cap sol·licitud d’ajut.',
         'aids_btn_add': 'Registrar sol·licitud',
@@ -144,10 +145,11 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'aid_field_amount': 'Import mensual concedit (€, opcional)',
         'aid_btn_mark_granted': 'Marcar com a resolt avui',
 
-        # --- 日常开销与照护备忘录 (Expenses) ---
+        # --- Care & health expense log (Expenses) ---
         'exp_section_title': 'Registre de cures i despeses de salut',
         'exp_section_subtitle': 'Útil per justificar necessitats davant treball social i deduccions fiscals.',
         'exp_btn_add': 'Afegir apunt',
+        'exp_btn_view_all': 'Veure tot l’historial ({count})',
         'exp_empty': 'Sense apunts registrats. Pots anotar despeses o hores de cura familiar.',
         'cat_therapy': 'Fisioteràpia i rehabilitació',
         'cat_transport': 'Desplaçaments a consultes',
@@ -155,12 +157,23 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'cat_care': 'Cures informals (hores de família)',
         'cat_other': 'Altres despeses relacionades',
         'exp_field_category': 'Categoria',
+        'exp_field_date': 'Data (AAAA-MM-DD)',
         'exp_field_amount': 'Import pagat (€)',
         'exp_field_hours': 'Hores d’ajuda familiar (h)',
         'exp_field_desc': 'Nota breu (opcional)',
         'exp_care_rate_hint': 'Les hores familiars es valoren a {rate} €/h (SMI llar RD 126/2026).',
 
-        # --- 底部默认折叠：社工评估与隐性成本报告 (减压隔离区) ---
+        'hist_title': 'Historial de cures i despeses',
+        'hist_back': 'Tornar',
+        'hist_from': 'Des de (AAAA-MM-DD)',
+        'hist_to': 'Fins a (AAAA-MM-DD)',
+        'hist_btn_search': 'Cercar',
+        'hist_btn_clear': 'Netejar',
+        'hist_cat_all': 'Totes',
+        'hist_count': '{count} registres trobats',
+        'hist_no_match': 'Cap registre coincideix amb el filtre seleccionat.',
+
+        # --- Collapsible bottom section: social work & hidden-cost summary ---
         'report_toggle_title': 'Informe per a treball social i recerca (Cost ocult)',
         'report_toggle_subtitle': 'Resum tècnic del temps d’espera i l’esforç assumit per la família.',
         'report_consent_warning': 'Activa el permís «Compartir resum amb professionals» a Configuració (o aquí sota) per generar i copiar l’informe.',
@@ -311,6 +324,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'exp_section_title': 'Registro de cuidados y gastos de salud',
         'exp_section_subtitle': 'Útil para justificar necesidades ante trabajo social y deducciones fiscales.',
         'exp_btn_add': 'Añadir apunte',
+        'exp_btn_view_all': 'Ver todo el historial ({count})',
         'exp_empty': 'Sin apuntes registrados. Puedes anotar gastos u horas de cuidado familiar.',
         'cat_therapy': 'Fisioterapia y rehabilitación',
         'cat_transport': 'Desplazamientos a consultas',
@@ -318,10 +332,21 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'cat_care': 'Cuidados informales (horas familiares)',
         'cat_other': 'Otros gastos relacionados',
         'exp_field_category': 'Categoría',
+        'exp_field_date': 'Fecha (AAAA-MM-DD)',
         'exp_field_amount': 'Importe pagado (€)',
         'exp_field_hours': 'Horas de ayuda familiar (h)',
         'exp_field_desc': 'Nota breve (opcional)',
         'exp_care_rate_hint': 'Las horas familiares se valoran a {rate} €/h (SMI hogar RD 126/2026).',
+
+        'hist_title': 'Historial de cuidados y gastos',
+        'hist_back': 'Volver',
+        'hist_from': 'Desde (AAAA-MM-DD)',
+        'hist_to': 'Hasta (AAAA-MM-DD)',
+        'hist_btn_search': 'Buscar',
+        'hist_btn_clear': 'Limpiar',
+        'hist_cat_all': 'Todas',
+        'hist_count': '{count} registros encontrados',
+        'hist_no_match': 'Ningún registro coincide con el filtro seleccionado.',
 
         'report_toggle_title': 'Informe para trabajo social e investigación (Coste oculto)',
         'report_toggle_subtitle': 'Resumen técnico del tiempo de espera y el esfuerzo asumido por la familia.',
@@ -473,6 +498,7 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'exp_section_title': 'Care & health expense log',
         'exp_section_subtitle': 'Helpful for documenting support needs for social workers and tax deductions.',
         'exp_btn_add': 'Add entry',
+        'exp_btn_view_all': 'View all entries ({count})',
         'exp_empty': 'No entries yet. You can log direct expenses or family care hours.',
         'cat_therapy': 'Physiotherapy & rehab',
         'cat_transport': 'Medical transport',
@@ -480,10 +506,21 @@ COST_TEXTS: dict[str, dict[str, str]] = {
         'cat_care': 'Informal family care (hours)',
         'cat_other': 'Other related expenses',
         'exp_field_category': 'Category',
+        'exp_field_date': 'Date (YYYY-MM-DD)',
         'exp_field_amount': 'Amount paid (€)',
         'exp_field_hours': 'Family care hours (h)',
         'exp_field_desc': 'Short note (optional)',
         'exp_care_rate_hint': 'Family care hours are valued at {rate} €/h (RD 126/2026 minimum wage).',
+
+        'hist_title': 'Care & expense history',
+        'hist_back': 'Back',
+        'hist_from': 'From (YYYY-MM-DD)',
+        'hist_to': 'To (YYYY-MM-DD)',
+        'hist_btn_search': 'Filter',
+        'hist_btn_clear': 'Reset',
+        'hist_cat_all': 'All',
+        'hist_count': '{count} entries found',
+        'hist_no_match': 'No entries match the selected filter.',
 
         'report_toggle_title': 'Social work & policy research summary (Hidden cost)',
         'report_toggle_subtitle': 'Technical summary of waiting days and family-assumed effort.',
@@ -503,19 +540,19 @@ COST_TEXTS: dict[str, dict[str, str]] = {
 
 
 def ct(key: str, lang: str = 'ca', **kwargs) -> str:
-    """获取当前语言译文（用法与 app.translations.t 完全一致）。"""
+    """Return localized text for `key` (same signature and fallback behavior as app.translations.t)."""
     lang_map = COST_TEXTS.get(lang) or COST_TEXTS['ca']
     template = lang_map.get(key) or COST_TEXTS['en'].get(key) or key
     return template.format(**kwargs) if kwargs else template
 
 
 def ct_dict(key: str, **kwargs) -> dict[str, str]:
-    """返回 {'ca': ..., 'es': ..., 'en': ...} 字典，方便直接传给 app.data_input 控件。"""
+    """Return {'ca': ..., 'es': ..., 'en': ...} mapping for app.data_input widgets."""
     return {lg: ct(key, lg, **kwargs) for lg in ('ca', 'es', 'en')}
 
 
 def format_social_worker_report(snapshot: dict, lang: str = 'ca') -> str:
-    """将 get_costs_snapshot() 结果格式化为可一键复制给社工/医生的纯文本摘要。"""
+    """Format `get_costs_snapshot()` output as a plain-text summary ready to share with social work / clinicians."""
     eq = snapshot.get('eq5d')
     wait = snapshot['waiting_impact']
     disease_label = ct(f"disease_{snapshot['disease_type']}", lang)
