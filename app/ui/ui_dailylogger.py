@@ -4,7 +4,8 @@ import datetime
 import flet as ft
 
 from app.config import (
-    ACCENT, BORDER_COLOR, ICON_COLOR, INPUT_FILL_COLOR, SUN_ICON_COLOR, SURFACE_COLOR, TEMP_PILL_TEXT,
+    ACCENT, BORDER_COLOR, DAY_START_HOUR, ICON_COLOR, INPUT_FILL_COLOR, SUN_ICON_COLOR, SURFACE_COLOR,
+    TEMP_PILL_TEXT,
 )
 from app.data_input import (
     InputTheme, MultiChoice, Option, SingleChoice, Toggle, set_locale,
@@ -14,7 +15,7 @@ from app.ui.ui_theme import make_card, make_input_border
 
 TABLE = 'daily_log'
 DAYS_BACK = 2          # how many past days can still be filled in or edited
-NIGHT_HOUR = 4         # before this hour the screen opens on "yesterday"
+NIGHT_HOUR = DAY_START_HOUR   # before this hour the screen opens on "yesterday" (same day as the prediction)
 DEFAULT_SLEEP = 7
 MAX_SLEEP = 18         # slider end; above 16 a warning is shown
 
@@ -463,3 +464,5 @@ class DailyLogger:
         if self.fields['fatigue'].value is not None:
             self.status.value = f"{self._t('saved')} ✓"
         self.app.page.update()
+        # The home card follows the log. Debounced: one refresh 1 s after the last answer, not one per tap.
+        self.app.refresh_prediction(delay=1.0)

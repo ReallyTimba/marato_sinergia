@@ -12,7 +12,7 @@ import pandas as pd
 
 from ml.daily import config as C
 from ml.daily import data as D
-from ml.daily.runtime import DailyModel, PersonalAdapter, alerts, with_features
+from app.prediction.runtime import DailyModel, PersonalAdapter, alerts, with_features
 
 
 def main(user=None):

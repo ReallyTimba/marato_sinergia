@@ -18,7 +18,7 @@ DROP_COLUMNS = ['sleep_recovery_mean', 'effective_recovery_hours']   # ~0 everyw
 ARTIFACTS_DIR = os.path.join(ROOT, 'ml', 'artifacts')
 REPORTS_DIR = os.path.join(ROOT, 'ml', 'reports')
 CACHE_DIR = os.path.join(ROOT, 'ml', 'cache')                       # downloaded weather (git-ignored)
-MODEL_FILE = os.path.join(ARTIFACTS_DIR, 'daily_model.json')
+MODEL_FILE = os.path.join(ROOT, 'app', 'prediction', 'daily_model.json')   # shipped with the app (tracked)
 
 ID_COL = 'user_id'
 DATE_COL = 'date'
@@ -48,6 +48,9 @@ EVENTS = {
 # (runtime.personal_history). The prior (population mean, between-person sd tau, within-person sd sigma)
 # is estimated on the training people and stored in the model.
 SD_PRIOR_DAYS = 5          # pseudo-days of the population within-person sd in the personal sd
+# Only the last N days define the usual level (the disease changes; relapses, treatment...). The study has
+# ~14 days per person, so this changes nothing in training; in the app it keeps the level current.
+HISTORY_WINDOW_DAYS = 28
 
 # ------------------------------------------------------------------ features
 # History features are built by data.add_history / runtime.personal_history:
@@ -109,7 +112,8 @@ CV = {'folds': 5, 'repeats': 3}
 FINAL = {'kind': 'nn', 'features': 'history'}
 
 ALERTS = {
-    'high_probability': 0.5,      # P(high fatigue tomorrow) -> 'fatigue_high_risk'
+    'moderate_probability': 0.2,  # P(high fatigue) shown as 'moderate risk' from here (display level)
+    'high_probability': 0.5,      # P(high fatigue tomorrow) -> 'fatigue_high_risk' (display: 'high risk')
     'worse_probability': 0.5,     # P(worse than usual)       -> 'fatigue_worse_than_usual'
     'heat_rise_c': 6.0, 'heat_max_c': 30.0,
     'min_days': 3,                # fewer reported days -> 'prediction_generic' (still learning the person)

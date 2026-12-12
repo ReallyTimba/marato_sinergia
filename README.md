@@ -1,9 +1,10 @@
 # Demà, millor — hackathon base
 
 Base app for **bitsxLaMarató — "Demà, millor"**, built from [UVify](https://github.com/ReallyTimba/uvify)
-(same Flet stack, same look, same code structure). Right now it's just a weather app:
-pick a city → current weather, humidity, pressure, wind, sun times and a 3-day hourly forecast.
-Everything for the challenge is still to be built by the team.
+(same Flet stack, same look, same code structure). Tabs: **Home** (how the patient will probably feel
+tomorrow, with its reasons), **Log** (daily log, under 30 s) and **Settings**. The weather of the patient's
+city is downloaded in the background as an input of the model; it is never shown as such (CLAUDE.md:
+internal mechanic, no screen of its own).
 
 ## Run
 
@@ -20,20 +21,26 @@ Everyone should use the same Flet version (`flet==1.1.4`, pinned) — Flet's API
 ## Structure
 
 ```
-main.py                 App class: loading weather, filling widgets, navigation
+main.py                 App class: screens flow, navigation, background weather, prediction refresh
 app/
   config.py             app name, version, colours, DB path, consent purposes
   db_manager.py         Database (SQLite): settings row + data tables (log, weather, expenses, aids, consents)
   weather.py            Open-Meteo: search_city(), get_weather(), get_daily_weather(), get_daily_history() — no API key
   translations.py       t('key', lang) — en / es / ca
+  prediction/
+    runtime.py          next-day fatigue model, pure Python (trained in ml/daily/)
+    service.py          refresh(): local DB -> prediction for the home card; stores it in `predictions`
+    daily_model.json    the trained model (exported by ml.daily.train)
   ui/
     ui_builder.py       UIBuilder: all widgets and pages + navigation bar
+    prediction_card.py  PredictionCard: fatigue prediction, reasons and alerts (top of the home tab)
+    ui_dailylogger.py   DailyLogger: daily log tab (every answer saved at once)
     city_search.py      search field + list of results
     ui_dropdowns.py     LanguageSelector
     ui_screens.py       LoadingScreen, NoConnectionScreen
     ui_banners.py       ErrorBanner (banner.show('text'))
 assets/                 icon, wallpaper
-ml/                     fatigue models (next-day + profile), standalone for now (see ml/README.md)
+ml/                     training of the fatigue models (see ml/README.md); not needed to run the app
 ```
 
 ## How to…
@@ -62,6 +69,7 @@ add it there — existing databases get it on the next start, as with settings. 
 column name raises a clear `KeyError`.
 ```python
 Database.save_day('daily_log', '2026-12-12', fatigue=6, sleep_hours=5.5)   # one row per day (create or update)
+Database.save_days('daily_weather', rows, lat=41.4, lon=2.2)                 # many days in ONE transaction (much faster on phones)
 Database.get_day('daily_log', '2026-12-12')                                # dict or None
 Database.add('expenses', date='2026-12-12', category='therapy', amount=45)  # returns the new id
 Database.add('aids', type='dependency', applied_on='2026-03-25')
@@ -70,6 +78,16 @@ Database.get_rows('daily_log', start='2026-11-01')                         # lis
 Database.get_rows('aids', date_column='applied_on')
 ```
 Dates are `'YYYY-MM-DD'` strings. `daily_weather` is always metric (°C, hPa), whatever units the UI shows.
+
+**Update the fatigue prediction.** `self.app.refresh_prediction()` recomputes the home card from the local
+data in a few milliseconds, off the UI thread. It runs on start, after the weather download, when coming
+back to the home tab and, debounced (`delay=1.0`), after every answer of the daily log screen. The card
+shows tomorrow's prediction, or today's (made yesterday evening) with a "Log today" button while today has
+no fatigue value yet. A `symptoms_over_24h=1` in today's log shows the "contact your clinical team" alert
+at once. The patient's day starts at `DAY_START_HOUR` (4 a.m., `config.py`) for both the log and the
+prediction. The model reads `date`, `fatigue` (1-10), `sleep_hours` and, if added, `steps` from `daily_log`.
+For a demo: `ml/.venv/bin/python -m ml.daily.seed_app` writes 14 real days of a study patient into the
+local database.
 
 **Consents.** Purposes are in `CONSENT_PURPOSES` (`config.py`): `health_data` is required; `weather_location`,
 `share_professional` and `research` are optional. Every answer is stored as a new row (history).
@@ -84,10 +102,8 @@ Bump `CONSENT_VERSION` when the consent texts change: `consent_needed()` becomes
 Daily weather is saved only with the `weather_location` consent (`App._save_daily_weather()` in `main.py`).
 **Not done yet:** the data is not encrypted (SQLite is plain text) — see CLAUDE.md, section 8.7.
 
-**Use more weather data.** `weather.get_weather()` returns a plain dict. Add the variable to the
-request (`current` / `hourly` / `daily` params, names in the [Open-Meteo docs](https://open-meteo.com/en/docs))
-and to the returned dict. Past data: `ARCHIVE_URL` takes the same params plus `start_date` / `end_date`.
-For the model use `get_daily_weather(lat, lon)` (last days + tomorrow's forecast) and
+**Use more weather data.** The app only stores daily weather for the model (nothing is displayed).
+Use `get_daily_weather(lat, lon)` (last days + tomorrow's forecast) and
 `get_daily_history(lat, lon, start, end)` (archive since 1940): both return rows ready for
 `Database.save_day('daily_weather', **row)`. New daily variables go in `weather.DAILY_VARS` and `Database.TABLES`.
 Open-Meteo is CC BY 4.0: keep the source text in Settings.
@@ -110,7 +126,7 @@ async def load(self):
     data = await asyncio.to_thread(slow_function, arg1, arg2)   # runs in a thread
     self.status.value = data; self.page.update()                # back in the event loop
 ```
-See `CitySearch.search()` and `App.get_weather()`.
+See `CitySearch.search()` and `App._update_weather()`.
 
 ## What changed from UVify
 

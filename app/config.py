@@ -47,3 +47,7 @@ CONSENT_VERSION = '1'
 
 # How many past days of weather to keep in the DB when the app opens (max 92 for the forecast API).
 WEATHER_PAST_DAYS = 14
+
+# The patient's day starts at this hour, not at midnight: logging at 1 a.m. is still about the day that
+# just ended. Shared by the daily log screen and the prediction, so both always mean the same "today".
+DAY_START_HOUR = 4
