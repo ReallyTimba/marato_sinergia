@@ -11,6 +11,7 @@ from app.translations import t
 from app.ui.city_search import CitySearch
 from app.ui.ui_dropdowns import LanguageSelector
 from app.ui.ui_theme import make_card, make_card_border, make_card_gradient, make_card_shadow
+from app.ui.ui_evolution import EvolutionPage
 
 lang = Database.get_lang()
 
@@ -295,6 +296,9 @@ class UIBuilder:
                     width=CONTROL_WIDTH,
                 )
             )
+        self.evolution = EvolutionPage(self, lang)
+        self.evolution_page = self.evolution.page
+
 
         self.settings_page = ft.Container(
             content=ft.Column(
@@ -361,6 +365,7 @@ class UIBuilder:
         # (label key, icon, selected icon, page). The order here = order in the bar.
         self.nav_pages = [
             ('weather_nav', ft.Icons.WB_SUNNY_OUTLINED, ft.Icons.SUNNY, self.weather_page),
+            ('evolution_nav', ft.Icons.INSIGHTS_OUTLINED, ft.Icons.INSIGHTS, self.evolution_page), 
             ('settings', ft.Icons.SETTINGS_OUTLINED, ft.Icons.SETTINGS_SHARP, self.settings_page),
         ]
 
