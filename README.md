@@ -2,7 +2,8 @@
 
 Base app for **bitsxLaMarató — "Demà, millor"**, built from [UVify](https://github.com/ReallyTimba/uvify)
 (same Flet stack, same look, same code structure). Tabs: **Home** (how the patient will probably feel
-tomorrow, with its reasons), **Log** (daily log, under 30 s) and **Settings**. The weather of the patient's
+tomorrow, with its reasons), **Log** (daily log, under 30 s), **Progress** (fatigue history next to what the
+home screen predicted, sleep) and **Settings**. The weather of the patient's
 city is downloaded in the background as an input of the model; it is never shown as such (CLAUDE.md:
 internal mechanic, no screen of its own).
 
@@ -27,6 +28,10 @@ app/
   db_manager.py         Database (SQLite): settings row + data tables (log, weather, expenses, aids, consents)
   weather.py            Open-Meteo: search_city(), get_weather(), get_daily_weather(), get_daily_history() — no API key
   translations.py       t('key', lang) — en / es / ca
+  evolution.py          data of the Progress tab: history, forecasts shown (predictions table), summary
+  demo/demo_patient.json  fictitious patient shown on Progress until the user has logged a fatigue value
+  charts/               reusable Flet charts (line, bar, area, pie, scatter, calendar, timeline)
+  data_input/           reusable input components (sliders, choices, toggles, forms)
   prediction/
     runtime.py          next-day fatigue model, pure Python (trained in ml/daily/)
     service.py          refresh(): local DB -> prediction for the home card; stores it in `predictions`
@@ -35,6 +40,7 @@ app/
     ui_builder.py       UIBuilder: all widgets and pages + navigation bar
     prediction_card.py  PredictionCard: fatigue prediction, reasons and alerts (top of the home tab)
     ui_dailylogger.py   DailyLogger: daily log tab (every answer saved at once)
+    ui_evolution.py     EvolutionPage: Progress tab (charts and summary tiles)
     city_search.py      search field + list of results
     ui_dropdowns.py     LanguageSelector
     ui_screens.py       LoadingScreen, NoConnectionScreen

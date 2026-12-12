@@ -84,8 +84,6 @@ TRANSLATIONS = {
         'evolution_trend_up': 'Higher',
         'evolution_trend_down': 'Lower',
         'evolution_trend_flat': 'Stable',
-        'evolution_tomorrow': 'Forecast for tomorrow',
-        'evolution_tomorrow_info': 'Expected {expected}/10 (probability of high fatigue: {high} %)',
         'evolution_demo_notice': 'Example data: a fictitious profile. Your own data will appear here as you fill in the daily log.',
         'evolution_no_data': 'No data in this period.',
         # next-day prediction card (app/ui/prediction_card.py)
@@ -194,8 +192,6 @@ TRANSLATIONS = {
         'evolution_trend_up': 'Más alta',
         'evolution_trend_down': 'Más baja',
         'evolution_trend_flat': 'Estable',
-        'evolution_tomorrow': 'Pronóstico para mañana',
-        'evolution_tomorrow_info': 'Se espera {expected}/10 (probabilidad de fatiga alta: {high} %)',
         'evolution_demo_notice': 'Datos de ejemplo: un perfil ficticio. Tus datos aparecerán aquí a medida que rellenes el diario.',
         'evolution_no_data': 'No hay datos en este periodo.',
         # next-day prediction card (app/ui/prediction_card.py)
@@ -304,8 +300,6 @@ TRANSLATIONS = {
         'evolution_trend_up': 'Més alta',
         'evolution_trend_down': 'Més baixa',
         'evolution_trend_flat': 'Estable',
-        'evolution_tomorrow': 'Pronòstic per demà',
-        'evolution_tomorrow_info': "S'espera {expected}/10 (probabilitat de fatiga alta: {high} %)",
         'evolution_demo_notice': "Dades d'exemple: un perfil fictici. Les teves dades apareixeran aquí a mesura que omplis el diari.",
         'evolution_no_data': 'No hi ha dades en aquest període.',
         # next-day prediction card (app/ui/prediction_card.py)

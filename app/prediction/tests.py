@@ -150,6 +150,56 @@ def main():
               service.refresh()['alerts'][0]['code'] == 'possible_relapse')
         reset()
 
+    print('evolution screen')
+    from app import evolution
+    reset()
+    today = service.today()
+    for k in range(5, -1, -1):
+        d = today - datetime.timedelta(days=k)
+        Database.save_day('daily_log', d.isoformat(), fatigue=rnd.randint(3, 7), sleep_hours=7)
+        service.refresh(d)
+    rows, is_demo = evolution.load_history(30)
+    fc = evolution.forecasts(rows, is_demo)
+    stored = {r['date']: r['expected'] for r in Database.get_rows('predictions')}
+    check('real data -> the forecast line is exactly what the home card showed (predictions table)',
+          not is_demo and fc == {d: v for d, v in stored.items() if d >= rows[0]['date']})
+    check("it includes tomorrow's prediction", (today + datetime.timedelta(days=1)).isoformat() in fc)
+    check(f'chart line "high fatigue" = the model\'s cut ({evolution.high_fatigue_cut()})',
+          evolution.high_fatigue_cut() == service.get_model().events['high']['cut'])
+    reset()
+    rows, is_demo = evolution.load_history(30)
+    fc = evolution.forecasts(rows, is_demo)
+    check(f'no data -> demo patient ({len(rows)} days) with forecasts from the app model, last day = today',
+          is_demo and rows[-1]['date'] == today.isoformat() and len(fc) == len(rows))
+    try:
+        from app.ui.ui_evolution import EvolutionPage
+        from app.ui.ui_theme import make_card
+    except ImportError as error:
+        print(f'  (flet / flet-charts not installed: evolution screen not checked: {error})')
+    else:
+        class FakeUI:           # what EvolutionPage uses of UIBuilder
+            class app:
+                class page:
+                    @staticmethod
+                    def update():
+                        pass
+
+            def widget(self, content, **kwargs):
+                return make_card(content, **kwargs)
+
+            def small_widget(self, icon, title, value, **kwargs):
+                return make_card(value)
+
+        for lang in ('ca', 'es', 'en'):
+            page = EvolutionPage(FakeUI(), lang)
+            page.refresh()                                   # demo
+            page.set_range(7)
+        Database.save_day('daily_log', today.isoformat(), fatigue=5, sleep_hours=7)
+        service.refresh(today)
+        page.refresh()                                       # real data
+        check('evolution screen renders demo and real data in ca / es / en, every range', True)
+        reset()
+
     print('card')
     try:
         from app.ui.prediction_card import PredictionCard

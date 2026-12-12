@@ -1,40 +1,32 @@
 """Data for the Evolution screen: no UI here, so it can be tested and reused (professional summary...).
 
-    rows, is_demo = load_history(days=14)       # daily_log rows, oldest first (or the demo patient)
-    fc = forecasts(rows)                        # {'2026-12-12': {...}, ...} what the model said for each day
+    rows, is_demo = load_history(days=30)       # daily_log rows, oldest first (or the demo patient)
+    fc = forecasts(rows, is_demo)               # {'2026-12-12': 5.4, ...} expected fatigue for each day
     stats = summarize(rows, fc, days=14)
 
-The forecasts are computed again from the log (walk-forward: the prediction for day D only uses the
-days before D), so nothing extra has to be stored and the chart always matches the model. The model
-only needs the fatigue history: it works without weather and without the weather consent.
+The forecast line is what the patient was actually shown on the home screen: the `predictions` table,
+written by app/prediction/service.py (with the personal sensitivities). Only the demo patient, who has
+no stored predictions, gets them computed with the same model (walk-forward: the prediction for day D
+only uses the days before D). Dates follow the patient's day (service.today(): it starts at 4 a.m.).
 """
 import datetime
 import json
 
-from app.config import DAILY_MODEL_FILE, DEMO_PATIENT_FILE
+from app.config import DEMO_PATIENT_FILE
 from app.db_manager import Database
-
-_model = None
-_model_failed = False
+from app.prediction import service
 
 
-def get_model():
-    """DailyModel, or None if numpy / the JSON are not available (the chart then has no forecast line)."""
-    global _model, _model_failed
-    if _model is None and not _model_failed:
-        try:
-            from ml.daily.runtime import DailyModel
-            _model = DailyModel.load(DAILY_MODEL_FILE)
-        except (ImportError, OSError, ValueError):
-            _model_failed = True
-    return _model
+def high_fatigue_cut():
+    """The model's "high fatigue" threshold (same event as the home card), for the chart line."""
+    return service.get_model().events['high']['cut']
 
 
 # ------------------------------------------------------------------ history
 
 def demo_history(today=None):
     """Fictitious patient (app/demo/demo_patient.json) with its last day on `today`."""
-    today = today or datetime.date.today()
+    today = today or service.today()
     with open(DEMO_PATIENT_FILE, encoding='utf-8') as f:
         days = json.load(f)['days']
     last = days[-1]['day']
@@ -48,9 +40,9 @@ def demo_history(today=None):
 def load_history(days=30, today=None):
     """(rows, is_demo). Real rows of daily_log of the last `days` days; if the patient has not
     logged any fatigue yet, the demo patient, so the screen is never empty."""
-    today = today or datetime.date.today()
+    today = today or service.today()
     start = (today - datetime.timedelta(days=days - 1)).isoformat()
-    rows = [r for r in Database.get_rows('daily_log', start=start, end=today.isoformat())]
+    rows = Database.get_rows('daily_log', start=start, end=today.isoformat())
     if any(r.get('fatigue') is not None for r in rows):
         return rows, False
     return [r for r in demo_history(today) if r['date'] >= start], True
@@ -58,18 +50,21 @@ def load_history(days=30, today=None):
 
 # ------------------------------------------------------------------ forecasts
 
-def forecasts(rows):
-    """{target_date: prediction} for every day with a logged day before it, plus tomorrow.
-    prediction = DailyModel.predict(): 'expected' (1-10), 'sd', 'usual', 'p' {'high', 'worse'}.
-    Empty dict without model or without data."""
-    model = get_model()
-    logged = [r for r in rows if r.get('fatigue') is not None]
-    if model is None or not logged:
+def forecasts(rows, is_demo=False):
+    """{target_date: expected fatigue 1..10} for the days of `rows` and the day after the last one."""
+    if not rows:
         return {}
+    first = rows[0]['date']
+    last = (datetime.date.fromisoformat(rows[-1]['date']) + datetime.timedelta(days=1)).isoformat()
+    if not is_demo:
+        return {r['date']: r['expected'] for r in Database.get_rows('predictions', start=first, end=last)
+                if r['expected'] is not None}
+    model = service.get_model()
+    logged = [r for r in rows if r.get('fatigue') is not None]
     out = {}
     for i, row in enumerate(logged):
-        pred = model.predict(logged[:i + 1])           # made at the end of day `row`, for the next day
-        out[(datetime.date.fromisoformat(row['date']) + datetime.timedelta(days=1)).isoformat()] = pred
+        target = (datetime.date.fromisoformat(row['date']) + datetime.timedelta(days=1)).isoformat()
+        out[target] = model.predict(logged[:i + 1])['expected']      # made at the end of `row`'s day
     return out
 
 
