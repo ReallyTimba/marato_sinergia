@@ -283,6 +283,11 @@ def main():
         lacking = [k for k in reason_keys if k not in REASON_ICONS or
                    any(f'pred_reason_{k}' not in TRANSLATIONS[lang] for lang in ('ca', 'es', 'en'))]
         check(f'every reason the model can give has an icon and ca/es/en texts {lacking or ""}', not lacking)
+        from app import gamification
+        from app.ui.ui_gamification import _two_lines
+        bad = [(lang, m) for lang in ('ca', 'es', 'en') for m in gamification.MILESTONES
+               if _two_lines(TRANSLATIONS[lang][f'badge_{m}_title']).count('\n') != 1]
+        check('every badge name takes exactly two lines in ca / es / en (badges stay in line)', not bad)
         missing = [k for k in TRANSLATIONS['en'] if k.startswith('pred_') and
                    any(k not in TRANSLATIONS[lang] for lang in ('ca', 'es'))]
         check('every pred_ text is translated', not missing)
