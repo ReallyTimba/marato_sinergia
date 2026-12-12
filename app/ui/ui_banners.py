@@ -7,7 +7,7 @@ from app.translations import t
 class ErrorBanner:
     """Error banner styled to match the calm blue-green theme. Use it for any error: banner.show('text')."""
 
-    def __init__(self, app, lang='en'):
+    def __init__(self, app, lang='ca'):
         self.app = app
         self.lang = lang
 

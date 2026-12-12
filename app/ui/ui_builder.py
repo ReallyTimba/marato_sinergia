@@ -20,7 +20,9 @@ GAP = 10            # space between tiles
 
 
 class UIBuilder:
-    def __init__(self, app):
+    def __init__(self, app, current_lang=None):
+        global lang
+        lang = current_lang or Database.get_lang()
         self.app = app
 
         self._build_widgets()
@@ -197,15 +199,24 @@ class UIBuilder:
     def _build_pages(self):
 
         self.start_button = ft.Button(
-            content=ft.Row([ft.Icon(ft.Icons.LANGUAGE, color=ft.Colors.WHITE),
-                            ft.Text(t('start_following', lang), size=18, weight=ft.FontWeight.W_600)],
-                           alignment=ft.MainAxisAlignment.CENTER),
-            width=290, height=50, color=ft.Colors.WHITE, bgcolor=BUTTON_BG,
+            content=ft.Row(
+                [
+                    ft.Icon(ft.Icons.LANGUAGE, color=ft.Colors.WHITE, size=20),
+                    ft.Text(t('start_following', lang), size=16, weight=ft.FontWeight.W_600),
+                ],
+                alignment=ft.MainAxisAlignment.CENTER,
+                spacing=8,
+                tight=True,
+            ),
+            height=50,
+            color=ft.Colors.WHITE,
+            bgcolor=BUTTON_BG,
             style=ft.ButtonStyle(
+                padding=ft.Padding.symmetric(horizontal=22, vertical=12),
                 shape=ft.RoundedRectangleBorder(radius=15),
                 side=ft.BorderSide(1, BORDER_COLOR),
             ),
-            on_click=self.app.get_started
+            on_click=self.app.get_started,
         )
 
         welcome_icon = ft.Container(

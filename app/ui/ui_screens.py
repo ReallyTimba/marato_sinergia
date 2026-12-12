@@ -6,11 +6,12 @@ from app.config import (
 )
 from app.db_manager import Database
 from app.translations import t
+from app.ui.ui_dropdowns import LANGS, LanguageSelector
 from app.ui.ui_theme import make_card, make_card_gradient
 
 
 class LoadingScreen:
-    def __init__(self, app, lang='en'):
+    def __init__(self, app, lang='ca'):
         self.app = app
         self.loading_page = ft.Container(
             content=ft.Column(
@@ -33,7 +34,7 @@ class LoadingScreen:
 
 
 class NoConnectionScreen:
-    def __init__(self, app, button, lang='en'):
+    def __init__(self, app, button, lang='ca'):
         self.app = app
         self.button = button
 
@@ -70,7 +71,7 @@ class ConsentScreen:
         'research': ft.Icons.SCIENCE_OUTLINED,
     }
 
-    def __init__(self, app, on_complete, lang='en'):
+    def __init__(self, app, on_complete, lang='ca'):
         self.app = app
         self.on_complete = on_complete
         self.lang = lang
@@ -215,4 +216,118 @@ class ConsentScreen:
         if self.app.page.navigation_bar:
             self.app.page.navigation_bar.visible = False
         self.app.page.add(self.consent_page)
+        self.app.page.update()
+
+
+class LanguageScreen:
+    """First-launch language selection screen using the same dropdown selector as Settings."""
+
+    def __init__(self, app, on_complete, lang='ca'):
+        self.app = app
+        self.on_complete = on_complete
+        self.selected_lang = lang if lang in LANGS else 'ca'
+
+        self.title_text = ft.Text(
+            t('lang_screen_title', self.selected_lang),
+            size=26,
+            weight=ft.FontWeight.BOLD,
+            color=ft.Colors.WHITE,
+            text_align=ft.TextAlign.CENTER,
+        )
+        self.intro_text = ft.Text(
+            t('lang_screen_intro', self.selected_lang),
+            size=14,
+            color=ft.Colors.WHITE_70,
+            text_align=ft.TextAlign.CENTER,
+        )
+        self.label_text = ft.Text(
+            t('language', self.selected_lang),
+            size=15,
+            weight=ft.FontWeight.W_600,
+            color=ft.Colors.WHITE,
+        )
+        self.dropdown = LanguageSelector(app).dropdown(
+            width=260,
+            value=self.selected_lang,
+            on_select=self._on_lang_change,
+        )
+
+        lang_card = make_card(
+            ft.Column(
+                [self.label_text, self.dropdown],
+                spacing=10,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            gradient=make_card_gradient(),
+            padding=16,
+        )
+
+        self.continue_btn_text = ft.Text(
+            t('lang_continue', self.selected_lang),
+            size=16,
+            weight=ft.FontWeight.W_600,
+            color=ft.Colors.WHITE,
+        )
+        self.continue_btn = ft.Button(
+            content=self.continue_btn_text,
+            width=280,
+            height=48,
+            bgcolor=BUTTON_BG,
+            style=ft.ButtonStyle(
+                shape=ft.RoundedRectangleBorder(radius=15),
+                side=ft.BorderSide(1, BORDER_COLOR),
+            ),
+            on_click=self._save_and_continue,
+        )
+
+        lang_badge = ft.Container(
+            ft.Icon(ft.Icons.LANGUAGE, size=44, color=ACCENT),
+            width=84,
+            height=84,
+            border_radius=42,
+            bgcolor=SURFACE_COLOR,
+            border=ft.Border.all(1.5, BORDER_COLOR),
+            alignment=ft.Alignment.CENTER,
+        )
+
+        self.language_page = ft.Container(
+            content=ft.Column(
+                [
+                    lang_badge,
+                    self.title_text,
+                    self.intro_text,
+                    ft.Container(height=8),
+                    lang_card,
+                    ft.Container(height=8),
+                    self.continue_btn,
+                ],
+                spacing=12,
+                alignment=ft.MainAxisAlignment.CENTER,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                scroll=ft.ScrollMode.AUTO,
+            ),
+            padding=ft.Padding(left=20, right=20, top=40, bottom=24),
+            alignment=ft.Alignment.CENTER,
+            expand=True,
+        )
+
+    def _on_lang_change(self, e):
+        if e.control.value not in LANGS:
+            return
+        self.selected_lang = e.control.value
+        self.title_text.value = t('lang_screen_title', self.selected_lang)
+        self.intro_text.value = t('lang_screen_intro', self.selected_lang)
+        self.label_text.value = t('language', self.selected_lang)
+        self.continue_btn_text.value = t('lang_continue', self.selected_lang)
+        self.app.page.update()
+
+    def _save_and_continue(self, e):
+        Database.set(lang=self.selected_lang, lang_selected=1)
+        self.on_complete(self.selected_lang)
+
+    def show_screen(self):
+        self.app.page.clean()
+        if self.app.page.navigation_bar:
+            self.app.page.navigation_bar.visible = False
+        self.app.page.add(self.language_page)
         self.app.page.update()

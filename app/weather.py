@@ -19,7 +19,7 @@ ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive'
 session = requests.Session()
 
 
-def search_city(name, lang='en', count=5):
+def search_city(name, lang='ca', count=5):
     """City search in any language ('Barcelona', 'Барселона'...).
     `lang` only sets the language of the returned names."""
     r = session.get(GEOCODING_URL, params={'name': name, 'count': count, 'language': lang, 'format': 'json'},
