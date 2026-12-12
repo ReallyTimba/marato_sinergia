@@ -17,7 +17,7 @@ class CitySearch:
     on_select(city) is called with {'name', 'region', 'country', 'lat', 'lon'}.
     """
 
-    def __init__(self, app, on_select, lang='en'):
+    def __init__(self, app, on_select, lang='ca'):
         self.app = app
         self.on_select = on_select
         self.lang = lang

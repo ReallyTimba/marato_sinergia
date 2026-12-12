@@ -30,7 +30,8 @@ class Database:
         'lat': 'REAL',
         'lon': 'REAL',
         'units': "TEXT DEFAULT 'metric'",
-        'lang': "TEXT DEFAULT 'en'",
+        'lang': "TEXT DEFAULT 'ca'",
+        'lang_selected': 'INTEGER DEFAULT 0',
     }
 
     # Data tables. The first column is the key:
@@ -312,4 +313,9 @@ class Database:
 
     @classmethod
     def get_lang(cls):
-        return cls.get('lang')
+        return cls.get('lang') or 'ca'
+
+    @classmethod
+    def lang_needed(cls):
+        """True on first launch before the user has confirmed their language."""
+        return not bool(cls.get('lang_selected'))

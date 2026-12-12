@@ -15,8 +15,9 @@ from app.config import (
 )
 from app.translations import t
 from app.ui.ui_banners import ErrorBanner
-from app.ui.ui_builder import UIBuilder, lang
-from app.ui.ui_screens import ConsentScreen, LoadingScreen, NoConnectionScreen
+from app.ui import ui_builder
+from app.ui.ui_builder import UIBuilder
+from app.ui.ui_screens import ConsentScreen, LanguageScreen, LoadingScreen, NoConnectionScreen
 from app import weather
 
 
@@ -42,19 +43,24 @@ class App:
         )
 
         self.measure = Database.get_units()
+        self.lang = Database.get_lang()
         self.weather_data = None
 
-        # Builds main UI elements
-        self.ui = UIBuilder(self)
-
-        self.retry_button = ft.IconButton(ft.Icons.REFRESH, icon_size=35, icon_color=ACCENT,
-                                          on_click=lambda e: self.get_weather())
-        self.loading_screen = LoadingScreen(self, lang)
-        self.noconnection = NoConnectionScreen(self, self.retry_button, lang)
-        self.consent_screen = ConsentScreen(self, on_complete=self._on_consent_complete, lang=lang)
-        self.error_banner = ErrorBanner(self, lang)
+        self.language_screen = LanguageScreen(self, on_complete=self._on_language_complete, lang=self.lang)
+        if not Database.lang_needed():
+            self._build_ui()
 
         self.load_data()
+
+    def _build_ui(self):
+        ui_builder.lang = self.lang
+        self.ui = UIBuilder(self, self.lang)
+        self.retry_button = ft.IconButton(ft.Icons.REFRESH, icon_size=35, icon_color=ACCENT,
+                                          on_click=lambda e: self.get_weather())
+        self.loading_screen = LoadingScreen(self, self.lang)
+        self.noconnection = NoConnectionScreen(self, self.retry_button, self.lang)
+        self.consent_screen = ConsentScreen(self, on_complete=self._on_consent_complete, lang=self.lang)
+        self.error_banner = ErrorBanner(self, self.lang)
 
     # ------------------------------------------------------------------ weather
 
@@ -96,7 +102,7 @@ class App:
         # General
         icon_name, descr_key = weather.describe(data['code'])
         self.ui.weather_icon.icon = getattr(ft.Icons, icon_name)
-        self.ui.weather_descr.value = t(descr_key, lang)
+        self.ui.weather_descr.value = t(descr_key, self.lang)
         self.ui.act_temp.value = f"{round(data['temp'])}{degrees}"
         self.ui.localtime.value = data['local_time']
 
@@ -121,7 +127,7 @@ class App:
 
     def _forecast_panel(self, day, degrees):
         date = datetime.date.fromisoformat(day['date'])
-        title = t('today', lang) if date == datetime.date.today() else t(date.strftime('%A').lower(), lang)
+        title = t('today', self.lang) if date == datetime.date.today() else t(date.strftime('%A').lower(), self.lang)
 
         hours = [
             ft.Column(
@@ -189,7 +195,7 @@ class App:
     def change_system(self, e):
         self.measure = 'imperial' if self.measure != 'imperial' else 'metric'
         Database.set(units=self.measure)
-        self.ui.units_text.value = f"{t('units', lang)}: {t(f'{self.measure}_units', lang)}"
+        self.ui.units_text.value = f"{t('units', self.lang)}: {t(f'{self.measure}_units', self.lang)}"
         self.get_weather(show_page=False)   # re-download with the new units, stay on Settings
         self.page.update()
 
@@ -202,7 +208,7 @@ class App:
             self.page.pop_dialog()
             Database.delete_personal_data()
             done_dialog = ft.AlertDialog(
-                content=ft.Text(t('delete_data_done', lang)),
+                content=ft.Text(t('delete_data_done', self.lang)),
                 actions=[ft.TextButton(content=ft.Text('OK', color=ACCENT), on_click=lambda ev2: self.page.pop_dialog())],
                 bgcolor=SURFACE_COLOR,
                 shape=ft.RoundedRectangleBorder(radius=WIDGET_RADIUS),
@@ -210,12 +216,12 @@ class App:
             self.page.show_dialog(done_dialog)
 
         confirm_dialog = ft.AlertDialog(
-            title=ft.Text(t('delete_data_confirm_title', lang)),
-            content=ft.Text(t('delete_data_confirm_body', lang)),
+            title=ft.Text(t('delete_data_confirm_title', self.lang)),
+            content=ft.Text(t('delete_data_confirm_body', self.lang)),
             actions=[
-                ft.TextButton(content=ft.Text(t('cancel', lang), color=ACCENT), on_click=lambda ev: self.page.pop_dialog()),
+                ft.TextButton(content=ft.Text(t('cancel', self.lang), color=ACCENT), on_click=lambda ev: self.page.pop_dialog()),
                 ft.TextButton(
-                    content=ft.Text(t('delete_confirm_btn', lang), color=ft.Colors.RED_300),
+                    content=ft.Text(t('delete_confirm_btn', self.lang), color=ft.Colors.RED_300),
                     on_click=do_delete,
                 ),
             ],
@@ -225,6 +231,11 @@ class App:
         self.page.show_dialog(confirm_dialog)
 
     # ------------------------------------------------------------------ navigation
+
+    def _on_language_complete(self, selected_lang):
+        self.lang = selected_lang
+        self._build_ui()
+        self.load_data()
 
     def _on_consent_complete(self):
         self.ui.refresh_consents()
@@ -239,11 +250,15 @@ class App:
         self.page.update()
 
     def load_data(self):
+        if Database.lang_needed():
+            self.language_screen.show_screen()
+            return
+
         if Database.consent_needed():
             self.consent_screen.show_screen()
             return
 
-        self.ui.units_text.value = f"{t('units', lang)}: {t(f'{self.measure}_units', lang)}"
+        self.ui.units_text.value = f"{t('units', self.lang)}: {t(f'{self.measure}_units', self.lang)}"
 
         if Database.get_coords():
             self.get_weather()
