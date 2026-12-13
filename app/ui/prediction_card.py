@@ -1,6 +1,6 @@
 """Home screen: how the patient will probably feel tomorrow, made to be read at a glance.
 
-    card = PredictionCard(lang, units, on_log=app.open_log)
+    card = PredictionCard(lang, on_log=app.open_log)
     page.add(card.control)          # hidden until the first show()
     card.show(view)                 # view = app/prediction/service.refresh(); then page.update()
 
@@ -37,9 +37,8 @@ NORMAL_DAY = 0.5          # within +-0.5 points of the usual level it is "a norm
 
 class PredictionCard:
 
-    def __init__(self, lang='ca', units='metric', on_log=None):
+    def __init__(self, lang='ca', on_log=None):
         self.lang = lang
-        self.units = units
         self.on_log = on_log
 
         self.title = ft.Text('', size=26, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)
@@ -116,9 +115,8 @@ class PredictionCard:
             spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER,
         )
 
-    def _temperature(self, celsius):
-        if self.units == 'imperial':
-            return f'{round(celsius * 9 / 5 + 32)} °F'
+    @staticmethod
+    def _temperature(celsius):
         return f'{round(celsius)} °C'
 
     def _set_title(self, target, date):
@@ -148,6 +146,8 @@ class PredictionCard:
             key = r['key']
             if heat and key.startswith('heat'):
                 continue                                   # the heat warning below says it better
+            if view['learning'] and key.startswith('fatigue_today'):
+                continue                                   # no "usual" yet in the first days: nothing to compare with
             text_key = f'pred_reason_{key}'
             if key.startswith('fatigue_today') and view['target'] == 'today':
                 text_key += '_yesterday'                   # made yesterday: "today" was yesterday
@@ -197,6 +197,8 @@ class PredictionCard:
         diff = view['diff']
         self.relative.value = t('pred_rel_more' if diff >= NORMAL_DAY else
                                 'pred_rel_less' if diff <= -NORMAL_DAY else 'pred_rel_usual', self.lang)
+        # the usual level is only known after a few days: until then "normal for you" would be a guess
+        self.relative.visible = not view['learning']
         self._set_scale(value)
         self._set_items(view)
         self._set_learning(view)

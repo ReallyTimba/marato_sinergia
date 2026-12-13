@@ -69,7 +69,7 @@ def _parse_daily(daily, today=None):
 
 def get_daily_weather(lat, lon, past_days=14, forecast_days=2):
     """Last `past_days` days + today + tomorrow (forecast_days=2), one dict per day.
-    Always metric: the model must not depend on the units chosen in the UI.
+    Metric (°C, hPa), as the model and the app use it.
     `today` is the city's local date, not the phone's."""
     r = session.get(FORECAST_URL, params={
         'latitude': lat,

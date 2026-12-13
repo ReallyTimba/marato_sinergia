@@ -22,7 +22,7 @@ ml/.venv/bin/python -m ml.daily.train      # final model -> app/prediction/daily
 ml/.venv/bin/python -m ml.daily.tests      # checks of the runtime the app uses
 ml/.venv/bin/python -m ml.daily.demo       # one patient day by day, as the app would show it
 ml/.venv/bin/python -m ml.daily.seed_app   # fill the app's local DB with 14 real days of a study patient (dev)
-venv/bin/python -m ml.daily.seed_app --fictitious   # 30 days of the fictitious patient (public demos, no study data)
+venv/bin/python -m ml.daily.seed_app --fictitious   # two years of the fictitious patient (public demos, no study data)
 
 # profile model (FSMC)
 ml/.venv/bin/python -m ml.compare    # -> ml/reports/comparison.md   (~40 s)
@@ -156,7 +156,7 @@ Input: `data/dades_nn_sense_escalar.csv` (not in git; how it was built: `data/pr
 |---|---|---|
 | **In** | Profile a patient can enter: age, sex, MS type, years since onset and diagnosis, EDSS, MS treatment, other medication, season | `FEATURE_SETS['app']` in `config.py` |
 | In (optional) | Clinic measurements: functional systems, MSSS/ARMSS, hand grip, 9-hole peg test | `FEATURE_SETS['clinic']` |
-| In (later) | Daily factors: sleep, stress, activity, weather. **Not in this table yet** | `DYNAMIC_FEATURES` |
+| In (not used) | Daily factors: sleep, stress, activity, weather. Not in this table (one row per patient): the next-day model above uses them | `DYNAMIC_FEATURES` (empty) |
 | **Out** | For total, cognitive and motor fatigue (FSMC): expected score ± uncertainty, and P(≥ mild), P(≥ moderate), P(≥ severe) | `FatigueModel.predict()` |
 | Out | Factors associated with the prediction, in points and probability | `FatigueModel.explain()` |
 | Out | Patient's own pattern: personal offset and, with daily data, personal sensitivity to each factor | `PersonalAdapter` |

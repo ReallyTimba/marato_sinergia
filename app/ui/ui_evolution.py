@@ -203,21 +203,20 @@ class EvolutionPage:
         return ft.Column([ft.Container(header, on_click=toggle, padding=6), body], spacing=2)
 
     def _notes_card(self, period, cut):
-        """The diary notes of the period, newest first, each one closed under its date."""
-        notes = [(r['date'], r['note'].strip(), r.get('fatigue')) for r in reversed(period) if (r.get('note') or '').strip()]
-        items = [self._dropdown(f'{datetime.date.fromisoformat(d):%d/%m/%Y}',
-                                [ft.Text(note, size=13, color=ft.Colors.WHITE_70), self._note_fatigue(f, cut)])
-                 for d, note, f in notes]
+        """The diary notes of the period, newest first, each one closed under its date, with the fatigue
+        of that day under it (coloured as in the day strip)."""
+        notes = [r for r in reversed(period) if (r.get('note') or '').strip()]
+        items = [self._dropdown(f"{datetime.date.fromisoformat(r['date']):%d/%m/%Y}",
+                                [ft.Text(r['note'].strip(), size=13, color=ft.Colors.WHITE_70),
+                                 self._note_fatigue(r.get('fatigue'), cut)]) for r in notes]
         items = items or [ft.Text(self._tr('no_notes'), size=13, color=ft.Colors.WHITE_70)]
         title = f"{self._tr('notes')} ({len(notes)})"
         return self.ui.widget(self._dropdown(title, items, size=16), padding=10, expand=False)
 
     def _note_fatigue(self, value, cut):
-        """Fatigue of the note's day, with the colour of the day strip."""
-        return ft.Row([ft.Container(width=12, height=12, border_radius=3, bgcolor=fatigue_color(value, cut)),
-                       ft.Text(self._tr('day_fatigue'), size=12, color=ft.Colors.WHITE_70),
-                       ft.Text('–' if value is None else _decimal(value), size=12, weight=ft.FontWeight.BOLD,
-                               color=ft.Colors.WHITE)], spacing=6)
+        square = ft.Container(width=12, height=12, border_radius=3, bgcolor=fatigue_color(value, cut))
+        return ft.Row([square, ft.Container(self._line(self._tr('day_fatigue'), '–' if value is None else f'{value:g}'),
+                                            expand=True)], spacing=8)
 
     def _split_bars(self, p, limit):
         one = fmt.number(1)
@@ -260,8 +259,7 @@ class EvolutionPage:
         # never pair the fictitious patient with the real weather
         heat = None if is_demo else evolution.heat_pattern(history)
         if heat and heat['enough']:
-            metric = Database.get_units() == 'metric'
-            limit = f"{heat['cut']:.0f} °C" if metric else f"{heat['cut'] * 9 / 5 + 32:.0f} °F"
+            limit = f"{heat['cut']:.0f} °C"
             heat_lines = [note('t_max'), *self._split_bars(heat, limit), note('note')]
         else:
             heat_lines = [note('none')]
@@ -284,8 +282,7 @@ class EvolutionPage:
             iso = day.isoformat()
             for w in Database.get_rows('daily_weather', start=iso, end=iso):
                 if w['t_max'] is not None:
-                    metric = Database.get_units() == 'metric'
-                    temp = f"{w['t_max']:.0f} °C" if metric else f"{w['t_max'] * 9 / 5 + 32:.0f} °F"
+                    temp = f"{w['t_max']:.0f} °C"
             for p in Database.get_rows('predictions', start=iso, end=iso):
                 for r in json.loads(p['reasons'] or '[]'):
                     # worded as seen from that day: "today" in the key was the day before it

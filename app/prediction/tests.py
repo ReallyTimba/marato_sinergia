@@ -10,9 +10,11 @@ import tempfile
 import time
 
 from app.db_manager import Database
+from app.encryption import Cipher
 
 Database.DB_FILE = os.path.join(tempfile.mkdtemp(), 'test.db1')
 Database.initialize()
+Database.set_cipher(Cipher.generate())     # the health tables are encrypted: a throwaway key for the tests
 
 from app.prediction import service                    # noqa: E402  (after the temporary DB is set)
 from app.translations import TRANSLATIONS              # noqa: E402
@@ -212,7 +214,80 @@ def main():
         service.refresh(today)
         page.refresh()                                       # real data
         check('evolution screen renders demo and real data in ca / es / en, every range', True)
+
+        # clinician view: each note shows the fatigue of its day, coloured as in the day strip
+        from app.ui.evolution_visuals import fatigue_color
+        cut = evolution.high_fatigue_cut()
+        Database.save_day('daily_log', today.isoformat(), fatigue=9, note='Hard day at work')
+        Database.save_day('daily_log', (today - datetime.timedelta(days=1)).isoformat(), note='No fatigue logged')
+        page.set_view(True)
+
+        def texts(control):
+            found = [control.value] if isinstance(getattr(control, 'value', None), str) else []
+            for child in (getattr(control, 'controls', None) or []) + [getattr(control, 'content', None)]:
+                if child is not None:
+                    found += texts(child)
+            return found
+
+        def squares(control):
+            found = [control.bgcolor] if getattr(control, 'width', None) == 12 and getattr(control, 'bgcolor', None) else []
+            for child in (getattr(control, 'controls', None) or []) + [getattr(control, 'content', None)]:
+                if child is not None:
+                    found += squares(child)
+            return found
+
+        notes_card = page.clinician_box.controls[-1]
+        words = texts(notes_card)
+        i, j = words.index('Hard day at work'), words.index('No fatigue logged')
+        check('clinician view: under each note, the fatigue of that day (– when not logged)',
+              words[i + 1:i + 3] == [TRANSLATIONS['en']['evolution_day_fatigue'], '9']
+              and words[j + 1:j + 3] == [TRANSLATIONS['en']['evolution_day_fatigue'], '–'])
+        check('... with the colour of the day strip', squares(notes_card) == [fatigue_color(9, cut), fatigue_color(None, cut)])
         reset()
+
+    print('first days (still learning the usual level)')
+    try:
+        from app.ui.prediction_card import PredictionCard
+        from app.ui.ui_screens import ConsentScreen
+    except ImportError:
+        print('  (flet not installed: not checked)')
+    else:
+        reset()
+        Database.save_day('daily_log', day(0).isoformat(), fatigue=8)
+        v = service.refresh(day(0))
+        card = PredictionCard('en', on_log=lambda e: None)
+        card.show(v)
+        texts = [c.controls[1].value for c in card.items.controls]
+        check(f"1 day logged: no 'normal day for you' and no 'more tiring than usual' ({texts})",
+              v['learning'] and not card.relative.visible and not any('usual' in x for x in texts))
+        for i in range(1, 4):
+            Database.save_day('daily_log', day(i).isoformat(), fatigue=5)
+            v = service.refresh(day(i))
+        card.show(v)
+        check('after 3 days the usual level is shown again', not v['learning'] and card.relative.visible)
+        reset()
+
+        print('first-launch consent')
+
+        class ConsentApp:
+            class page:
+                navigation_bar = None
+
+        Database.DB_FILE = os.path.join(tempfile.mkdtemp(), 'consent.db1')
+        Database.initialize()
+        done = []
+        screen = ConsentScreen(ConsentApp(), on_complete=lambda: done.append(1), lang='en')
+        screen._save_and_continue(None)
+        check('nothing saved before the required switch is on', not done and not any(Database.get_consents().values()))
+        screen.consent_switch.value = True
+        screen.optional_switches['weather_location'].value = True
+        screen._save_and_continue(None)
+        c = Database.get_consents()
+        check(f'only what was chosen is granted: {c}',
+              done and c == {'health_data': True, 'weather_location': True,
+                             'share_professional': False, 'research': False})
+        check('optional switches start off (opt-in)', all(not sw.value for sw in
+              ConsentScreen(ConsentApp(), on_complete=lambda: None, lang='ca').optional_switches.values()))
 
     print('card')
     try:
@@ -224,12 +299,11 @@ def main():
         Database.save_day('daily_weather', day(1).isoformat(), t_max=33)
         views = [service.refresh(day(0)), service.refresh(day(1)), {'state': 'empty', 'alerts': []}]
         for lang in ('ca', 'es', 'en'):
-            for units in ('metric', 'imperial'):
-                card = PredictionCard(lang, units, on_log=lambda e: None)
-                for view in views:
-                    card.show(view)
-                card.show_unavailable()
-        check('card renders every state in ca / es / en, metric and imperial', True)
+            card = PredictionCard(lang, on_log=lambda e: None)
+            for view in views:
+                card.show(view)
+            card.show_unavailable()
+        check('card renders every state in ca / es / en', True)
         from app.ui.prediction_card import REASON_ICONS
         model = service.get_model()
         reason_keys = [f'{n}_{d}' for n in model.spec['personal']['dynamic'] for d in ('up', 'down')]
@@ -237,9 +311,72 @@ def main():
         lacking = [k for k in reason_keys if k not in REASON_ICONS or
                    any(f'pred_reason_{k}' not in TRANSLATIONS[lang] for lang in ('ca', 'es', 'en'))]
         check(f'every reason the model can give has an icon and ca/es/en texts {lacking or ""}', not lacking)
+        from app import gamification
+        from app.ui.ui_gamification import _two_lines
+        bad = [(lang, m) for lang in ('ca', 'es', 'en') for m in gamification.MILESTONES
+               if _two_lines(TRANSLATIONS[lang][f'badge_{m}_title']).count('\n') != 1]
+        check('every badge name takes exactly two lines in ca / es / en (badges stay in line)', not bad)
+        import importlib
+        from app.charts.theme import ChartTheme
+        heat = importlib.import_module('app.charts.calendar_heatmap')   # the package re-exports the function
+        theme = ChartTheme.on_dark()
+        column = theme.cell_size + (theme.cell_gap if theme.cell_gap is not None else max(2, theme.cell_size // 6))
+        overlaps, missing_starts = [], []
+        for lang in ('ca', 'es', 'en'):
+            months = TRANSLATIONS[lang]['heatmap_months'].split(',')
+            for k in range(366):                       # every possible "today" of a year
+                today = datetime.date(2026, 1, 1) + datetime.timedelta(days=k)
+                _, start, end = gamification.heatmap_series([], weeks=16, today=today)
+                first = start - datetime.timedelta(days=start.weekday())
+                n = (end - first).days // 7 + 1
+                labels = heat.month_labels(first, n, months, column, theme.label_size)
+                cols = sorted(labels)
+                for a, b in zip(cols, cols[1:]):
+                    if (b - a) * column < len(labels[a]) * theme.label_size * 0.62:
+                        overlaps.append((lang, today, labels[a], labels[b]))
+                starts = {w for w in range(n) for i in range(7)
+                          if (first + datetime.timedelta(weeks=w, days=i)).day == 1}
+                if not starts <= set(labels):
+                    missing_starts.append((lang, today))
+        check(f'calendar month names never overlap, every month start is named {overlaps[:2]}{missing_starts[:2]}',
+              not overlaps and not missing_starts)
         missing = [k for k in TRANSLATIONS['en'] if k.startswith('pred_') and
                    any(k not in TRANSLATIONS[lang] for lang in ('ca', 'es'))]
         check('every pred_ text is translated', not missing)
+
+    print('window size for presentations')
+    import flet as ft
+    from app import window_presets as wp
+
+    class Window:
+        width = height = None
+        resizable = True
+
+    def page(platform, web=False):
+        return type('Page', (), {'platform': platform, 'web': web, 'window': Window()})()
+
+    check('presets and WxH sizes', wp.size_of('pixel-7') == (412, 915) and wp.size_of('400x850') == (400, 850)
+          and wp.size_of('400×850') == (400, 850) and wp.size_of(wp.FREE) is None)
+    try:
+        wp.size_of('nokia')
+        unknown = False
+    except ValueError:
+        unknown = True
+    check('an unknown device is refused', unknown)
+    check('--size wins over --device, --fixed is read, Flet arguments are left alone',
+          wp.from_command_line(['--device', 'iphone-se', '--size', '420x900', '--fixed', '--other']) == ('420x900', True))
+    desktop = page(ft.PagePlatform.LINUX)
+    check('a desktop window takes the size', wp.apply(desktop, 'iphone-se', lock=True)
+          and (desktop.window.width, desktop.window.height) == (375, 667) and not desktop.window.resizable)
+    check('free size makes it resizable again', wp.apply(desktop, wp.FREE) and desktop.window.resizable
+          and wp.current == wp.FREE)
+    phone, web = page(ft.PagePlatform.ANDROID), page(ft.PagePlatform.LINUX, web=True)
+    check('nothing on a phone or in a browser', not wp.apply(phone, 'pixel-7') and phone.window.width is None
+          and not wp.apply(web, 'pixel-7'))
+    wp.fixed = False
+    missing = [k for k in ('window_setting_label', 'window_setting_info', 'window_free')
+               if any(k not in TRANSLATIONS[lang] for lang in ('ca', 'es', 'en'))]
+    check('window setting texts in ca / es / en', not missing)
     print('all checks passed')
 
 

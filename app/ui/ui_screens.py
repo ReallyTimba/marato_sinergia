@@ -11,7 +11,9 @@ from app.ui.ui_theme import make_card, make_card_gradient
 
 
 class ConsentScreen:
-    """GDPR privacy & consent screen with a clear benefits list and a single consent switch."""
+    """GDPR privacy & consent screen: the required consent (main switch) and one switch per optional use,
+    off by default. Consent must be specific and opt-in (CLAUDE.md: granular, research separate), so each
+    purpose is saved as the patient chose it; they can all be changed later in Settings."""
 
     BENEFIT_ICONS = {
         'health_data': ft.Icons.FAVORITE_BORDER,
@@ -27,6 +29,12 @@ class ConsentScreen:
 
         card_gradient = make_card_gradient()
 
+        # optional uses: one switch each, off until the patient turns it on
+        self.optional_switches = {
+            purpose: ft.CupertinoSwitch(value=False, active_track_color=SWITCH_ACTIVE,
+                                        inactive_track_color=SWITCH_INACTIVE)
+            for purpose, required in CONSENT_PURPOSES.items() if not required
+        }
         benefit_rows = [
             ft.Row(
                 [
@@ -41,6 +49,7 @@ class ConsentScreen:
                         spacing=2,
                         expand=True,
                     ),
+                    *([self.optional_switches[purpose]] if purpose in self.optional_switches else []),
                 ],
                 spacing=12,
                 vertical_alignment=ft.CrossAxisAlignment.START,
@@ -154,12 +163,15 @@ class ConsentScreen:
     def _save_and_continue(self, e):
         if not self.consent_switch.value:
             return
-        for purpose in CONSENT_PURPOSES:
-            Database.set_consent(purpose, True)
+        for purpose, required in CONSENT_PURPOSES.items():
+            # required: accepted with the main switch; optional: exactly what the patient chose
+            Database.set_consent(purpose, True if required else bool(self.optional_switches[purpose].value))
         self.on_complete()
 
     def show_screen(self):
         self.consent_switch.value = False
+        for switch in self.optional_switches.values():
+            switch.value = False
         self._sync_button_state()
         self.app.page.clean()
         if self.app.page.navigation_bar:

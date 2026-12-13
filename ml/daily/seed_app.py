@@ -5,8 +5,9 @@
     venv/bin/python -m ml.daily.seed_app --fictitious           # the fictitious patient: app venv, no study data
     FLET_APP_STORAGE_DATA=/tmp/demo ml/.venv/bin/python -m ml.daily.seed_app    # another database
 
-- --fictitious uses app/demo/demo_patient.json (generated, not a real person: see make_demo_patient.py), so
-  it works without data/ (which is not in git) and is the one to use for screenshots and public demos.
+- --fictitious writes the example patient of app/demo_mode.py (app/demo/demo_patient.json, generated, not a
+  real person: daily log, weather, expenses, aids, EQ-5D), so it works without data/ (which is not in git).
+  In the app itself, Settings > "Example patient" shows the same patient without touching the real data.
 - Dates are shifted so the patient's last day is today (the card shows tomorrow) or yesterday (the card
   shows today's prediction, made yesterday evening).
 - Only what the app's daily log collects: fatigue (1-10, rounded) and hours slept.
@@ -15,11 +16,15 @@
 - Weather is not written: the app downloads the real weather of the user's city when it starts.
 - Refuses to touch a database that already has a daily log, unless --replace (which first deletes the
   personal data, like the button in Settings).
+- The health data is encrypted: the script uses the development key file next to the database
+  (app/encryption.py). If the app already encrypted that database with its secure-storage key, the script
+  refuses unless --replace; the app then picks the script's key up at its next start.
 """
 import argparse
 import datetime
 import math
 
+from app import encryption
 from app.db_manager import Database
 from ml.daily import config as C
 
@@ -33,18 +38,25 @@ def main():
     args = ap.parse_args()
 
     Database.initialize()
+    try:
+        encryption.use_key_file(reset_personal_data=args.replace)
+    except RuntimeError as error:
+        raise SystemExit(f'{error}\nUse --replace to overwrite it.')
     if Database.get_rows('daily_log') and not args.replace:
         raise SystemExit(f'{Database.DB_FILE} already has a daily log: use --replace to overwrite it.')
-    if args.replace:
-        Database.delete_personal_data()
 
     from app.prediction import service     # after initialize(): the service reads the same database
 
     last = service.today() - datetime.timedelta(days=args.until == 'yesterday')
     if args.fictitious:
-        from app.evolution import demo_history
-        user = 'the fictitious patient'
-        days = [(d['date'], d['fatigue'], d['sleep_hours']) for d in demo_history(last)]
+        # same example patient as the app's presentation mode: full daily log, weather, costs, EQ-5D
+        from app import demo_mode
+        n = demo_mode.fill(today=last)
+        view = service.refresh()
+        print(f'{n} days of the fictitious patient (+ weather, expenses, aids, EQ-5D) written to '
+              f'{Database.DB_FILE} (last day {last}).')
+        print('card:', {k: view.get(k) for k in ('target', 'expected', 'usual', 'level', 'p_high', 'reasons', 'alerts')})
+        return
     else:
         from ml.daily import data as D      # pandas: only for the study patients (ml/.venv)
         table = D.load_master()

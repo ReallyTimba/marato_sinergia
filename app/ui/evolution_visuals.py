@@ -39,12 +39,10 @@ def range_bar(low, high, mean, sd):
 
 
 def fatigue_color(value, cut):
-    """Colour of one day's fatigue (also used by the diary's notes)."""
+    """Colour of a day's fatigue, as in the day strip: none, 1-3, moderate, high (>= the model's cut)."""
     if value is None:
         return EMPTY
-    if cut is not None and value >= cut:
-        return HIGH
-    return MID if value >= 4 else LOW
+    return HIGH if cut is not None and value >= cut else MID if value >= 4 else LOW
 
 
 def day_strip(rows, start, days, cut, on_day):
@@ -55,9 +53,8 @@ def day_strip(rows, start, days, cut, on_day):
         day = start + datetime.timedelta(days=i)
         row = by_date.get(day.isoformat(), {})
         value = row.get('fatigue')
-        color = fatigue_color(value, cut)
         cells.append(ft.Container(
-            width=18, height=18, border_radius=4, bgcolor=color,
+            width=18, height=18, border_radius=4, bgcolor=fatigue_color(value, cut),
             on_click=lambda e, day=day: on_day(day),
             border=ft.Border.all(2, ft.Colors.WHITE) if row.get('symptoms_over_24h') else None,
             tooltip=f"{day:%d/%m}: {'–' if value is None else value}"))
