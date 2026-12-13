@@ -100,12 +100,16 @@ def main():
     demo_mode.start()
     check('start() again while active does nothing', Database.DB_FILE == demo_mode.DEMO_DB_FILE)
 
+    Database.set(colorblind=1)
+    demo_mode.set_on_real(colorblind=1)      # Settings -> colour-blind colours, inside the demo
     print('stop')
     demo_mode.stop()
     check('back to the real database and key', not demo_mode.active() and Database.DB_FILE == real_file
           and Database.get_cipher() is real_cipher)
     real_log = Database.get_rows('daily_log')
     check('real data intact and readable', len(real_log) == 2 and real_log[0]['note'] == SECRET)
+    check('colour-blind colours chosen in the demo are kept on the real database', Database.get('colorblind') == 1)
+    Database.set(colorblind=0)
     check('demo database deleted', not os.path.exists(demo_mode.DEMO_DB_FILE))
     demo_mode.stop()
     check('stop() when not active does nothing', Database.DB_FILE == real_file)

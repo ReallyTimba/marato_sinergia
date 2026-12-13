@@ -6,7 +6,7 @@ from app.config import (
     ICON_COLOR, INPUT_FILL_COLOR, NAV_INDICATOR_COLOR, SUN_ICON_COLOR, SURFACE_COLOR,
     SWITCH_ACTIVE, SWITCH_INACTIVE,
 )
-from app import gamification, window_presets
+from app import gamification, palette, window_presets
 from app.costs.page import CostsPage
 from app.db_manager import Database
 from app.translations import t
@@ -89,6 +89,13 @@ class UIBuilder:
             active_track_color=SWITCH_ACTIVE,
             on_change=lambda e: self.app.change_gamification(e),
         )
+        # Colour-blind friendly colours (app/palette.py): applied at once, the screens are rebuilt
+        self.colorblind_switch = ft.CupertinoSwitch(
+            value=palette.colorblind(),
+            inactive_track_color=SWITCH_INACTIVE,
+            active_track_color=SWITCH_ACTIVE,
+            on_change=lambda e: self.app.change_colorblind(e),
+        )
         # Example patient for presentations (app/demo_mode.py): session only, the real data is never touched
         self.demo_switch = ft.CupertinoSwitch(
             value=False,
@@ -127,6 +134,25 @@ class UIBuilder:
                     spacing=2,
                 ),
                 width=CONTROL_WIDTH,
+            ),
+            ft.Container(
+                ft.Column(
+                    [
+                        ft.Row(
+                            [
+                                ft.Text(t('colorblind_setting_label', lang), size=15,
+                                        weight=ft.FontWeight.W_500, color=ft.Colors.WHITE, expand=True),
+                                self.colorblind_switch,
+                            ],
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        ),
+                        ft.Text(t('colorblind_setting_info', lang), size=12, color=ft.Colors.WHITE_70),
+                    ],
+                    spacing=2,
+                ),
+                width=CONTROL_WIDTH,
+                padding=ft.Padding(top=12),
             ),
         ], horizontal_alignment=ft.CrossAxisAlignment.CENTER)
 
