@@ -344,6 +344,30 @@ def main():
                    any(k not in TRANSLATIONS[lang] for lang in ('ca', 'es'))]
         check('every pred_ text is translated', not missing)
 
+        # a placeholder changed in one language only crashed the home screen in the others
+        import string
+        from app.costs.texts import COST_TEXTS
+
+        def fields(text):
+            return frozenset(f for _, f, _, _ in string.Formatter().parse(text) if f)
+        uneven = [key for table in (TRANSLATIONS, COST_TEXTS) for key in table['en']
+                  if len({fields(table[lang][key]) for lang in ('ca', 'es', 'en') if key in table[lang]}) > 1]
+        check(f'every text has the same {{placeholders}} in ca / es / en {uneven}', not uneven)
+        from app.translations import t
+        check('a placeholder nobody passes never raises', t('gamification_ring_label', 'ca') and
+              t('pred_heat', 'es', wrong=1) is not None)
+        from app.ui.ui_gamification import build_gamification_card
+        from app.ui.ui_theme import make_card
+
+        class RingUI:           # what the ring card uses of UIBuilder
+            @staticmethod
+            def widget(content, **kwargs):
+                return make_card(content, **kwargs)
+        for lang in ('ca', 'es', 'en'):
+            for n in (0, 2, 3, 40, 1000):
+                build_gamification_card(RingUI(), gamification.progress_summary(n), lang)
+        check('the home progress ring builds in ca / es / en, from 0 to every milestone', True)
+
     print('window size for presentations')
     import flet as ft
     from app import window_presets as wp
