@@ -162,7 +162,7 @@ TRANSLATIONS = {
         # gamification & calendar heatmap
         'gamification_title': 'Your journey',
         'gamification_subtitle': 'Every day you log counts and stays yours forever.',
-        'gamification_ring_label': '{current}/{goal} days with data for the next milestone',
+        'gamification_ring_label': '{current} days with data for the next milestone',
         'gamification_ring_done': '{current} days logged · All milestones reached!',
         'gamification_badges_title': 'Collectible badges ({unlocked}/{total})',
         'gamification_badge_days': '{n} d',

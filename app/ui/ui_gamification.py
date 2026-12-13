@@ -91,7 +91,7 @@ def build_gamification_card(ui, summary, lang):
     ring_message = (
         t('gamification_ring_done', lang, current=total_days)
         if reached_all
-        else t('gamification_ring_label', lang, current=total_days, goal=next_goal)
+        else t('gamification_ring_label', lang, current=total_days)
     )
 
     ring = ft.Stack(
@@ -108,12 +108,7 @@ def build_gamification_card(ui, summary, lang):
             ft.Container(
                 ft.Column(
                     [
-                        ft.Text(ring_center_top, size=22, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
-                        ft.Text(
-                            t('gamification_badge_days', lang, n=total_days),
-                            size=11,
-                            color=ft.Colors.WHITE_70,
-                        ),
+                        ft.Text(ring_center_top, size=18, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
                     ],
                     spacing=0,
                     alignment=ft.MainAxisAlignment.CENTER,
