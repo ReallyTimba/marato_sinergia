@@ -165,3 +165,42 @@ def refresh(day=None):
             view['alerts'].insert(0, RELAPSE)
         return view
     return _view('tomorrow', tom_iso, row, rules)
+
+
+def replay(start, end):
+    """Write the predictions refresh() would have stored evening after evening from `start` to `end`
+    (dates, inclusive), for a history imported in one go (the example patient). Same features, model,
+    personal adapter, reasons and alerts as refresh(), but the log and the weather are read once, the adapter
+    learns day by day and everything is written in one transaction. Days already stored before `start` count
+    for the adapter, as in refresh(); keep end - start under ADAPTER_DAYS for the same result.
+    Returns how many predictions were written."""
+    model = get_model()
+    rules = model.spec['alerts']
+    first = _iso(start - datetime.timedelta(days=ADAPTER_DAYS))
+    stop = end + datetime.timedelta(days=1)
+    log = {r['date']: r for r in Database.get_rows('daily_log', start=first, end=_iso(end))}
+    weather = {r['date']: r for r in Database.get_rows('daily_weather', start=_iso(start), end=_iso(stop))}
+    stored = {r['date']: r for r in Database.get_rows('predictions', start=first, end=_iso(stop))}
+    reported = {d: r['fatigue'] for d, r in log.items() if r['fatigue'] is not None}
+    adapter = _adapter(model, stored, reported, _iso(start - datetime.timedelta(days=1)))
+    window = model.history['window_days']
+    rows = {}
+    day = start
+    while day <= end:
+        t_iso, tom_iso = _iso(day), _iso(day + datetime.timedelta(days=1))
+        made = rows.get(t_iso) or stored.get(t_iso)          # yesterday's prediction for today: learn from it
+        if made and t_iso in reported and made['phi'] and made['population_sd']:
+            adapter.observe_phi(json.loads(made['phi']), made['population_expected'], made['population_sd'],
+                                reported[t_iso])
+        recent = [log[d] for d in (_iso(day - datetime.timedelta(days=k)) for k in range(window - 1, -1, -1))
+                  if d in log]
+        if any(r['date'] in reported for r in recent):
+            today_row = log.get(t_iso)
+            days = recent if today_row else recent + [{'date': t_iso}]
+            pred = adapter.adjust(with_features(model, days, weather.get(t_iso), weather.get(tom_iso)), model.events)
+            alert_list = alerts(pred, rules, daily_log=today_row,
+                                weather_today=weather.get(t_iso), weather_tomorrow=weather.get(tom_iso))
+            rows[tom_iso] = _row(pred, t_iso, _reasons(model, pred), alert_list, model)
+        day += datetime.timedelta(days=1)
+    Database.save_days('predictions', [dict(row, date=d) for d, row in rows.items()])
+    return len(rows)

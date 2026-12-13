@@ -3,10 +3,10 @@ import flet as ft
 from app.config import (
     APP_VERSION, BORDER_COLOR, BUTTON_BG,
     CONSENT_PURPOSES, CONTAINER_RADIUS, DIVIDER_COLOR,
-    ICON_COLOR, NAV_INDICATOR_COLOR, SURFACE_COLOR,
+    ICON_COLOR, INPUT_FILL_COLOR, NAV_INDICATOR_COLOR, SUN_ICON_COLOR, SURFACE_COLOR,
     SWITCH_ACTIVE, SWITCH_INACTIVE,
 )
-from app import gamification
+from app import gamification, window_presets
 from app.costs.page import CostsPage
 from app.db_manager import Database
 from app.translations import t
@@ -15,7 +15,7 @@ from app.ui.prediction_card import PredictionCard
 from app.ui.ui_dailylogger import NAV_LABEL, DailyLogger
 from app.ui.ui_dropdowns import LanguageSelector
 from app.ui.ui_gamification import build_gamification_card, build_heatmap_card
-from app.ui.ui_theme import make_card, make_card_border, make_card_gradient, make_card_shadow
+from app.ui.ui_theme import make_card, make_card_border, make_card_gradient, make_card_shadow, make_input_border
 from app.ui.ui_evolution import EvolutionPage
 
 lang = Database.get_lang()
@@ -91,6 +91,26 @@ class UIBuilder:
             active_track_color=SWITCH_ACTIVE,
             on_change=lambda e: self.app.change_gamification(e),
         )
+        # Example patient for presentations (app/demo_mode.py): session only, the real data is never touched
+        self.demo_switch = ft.CupertinoSwitch(
+            value=False,
+            inactive_track_color=SWITCH_INACTIVE,
+            active_track_color=SWITCH_ACTIVE,
+            on_change=lambda e: self.app.toggle_demo(e),
+        )
+        # Phone-sized window for presentations (app/window_presets.py): only where a window can be resized
+        self.window_setting = self._window_setting(lang)
+        # shown as the page's app bar (outside the page content, so the tabs' layout and scroll stay as they are)
+        self.demo_ribbon = ft.AppBar(
+            leading=ft.Icon(ft.Icons.SLIDESHOW_ROUNDED, size=20, color='#0A2E3D'),
+            leading_width=44,
+            title=ft.Text(t('demo_ribbon', lang), size=14, weight=ft.FontWeight.W_700, color='#0A2E3D'),
+            title_spacing=0,
+            automatically_imply_leading=False,
+            toolbar_height=38,
+            bgcolor=SUN_ICON_COLOR,
+            elevation=0,
+        )
         self.switches = ft.Column([
             ft.Row(
                 [
@@ -126,6 +146,30 @@ class UIBuilder:
                 padding=ft.Padding(top=8),
             ),
         ], horizontal_alignment=ft.CrossAxisAlignment.CENTER)
+
+    def _window_setting(self, lang):
+        """Window size list (free / phone presets). Hidden on phones and on the web."""
+        if not window_presets.available(self.app.page):
+            return ft.Container(visible=False)
+        options = [ft.DropdownOption(key=window_presets.FREE, text=t('window_free', lang))]
+        options += [ft.DropdownOption(key=k, text=name) for k, (name, _, _) in window_presets.PRESETS.items()]
+        if window_presets.current not in (window_presets.FREE, *window_presets.PRESETS):   # --size 400x850
+            options.append(ft.DropdownOption(key=window_presets.current, text=window_presets.label(window_presets.current)))
+        return ft.Container(
+            ft.Column(
+                [
+                    ft.Text(t('window_setting_label', lang), size=15, weight=ft.FontWeight.W_500,
+                            color=ft.Colors.WHITE),
+                    ft.Dropdown(options=options, value=window_presets.current, width=CONTROL_WIDTH,
+                                on_select=self.app.change_window, border=make_input_border(radius=12),
+                                filled=True, fill_color=INPUT_FILL_COLOR, color=ft.Colors.WHITE),
+                    ft.Text(t('window_setting_info', lang), size=12, color=ft.Colors.WHITE_70),
+                ],
+                spacing=6,
+            ),
+            width=CONTROL_WIDTH,
+            padding=ft.Padding(top=16),
+        )
 
     # ---------------------------------------------------------------- pages
 
@@ -275,6 +319,24 @@ class UIBuilder:
                         ),
                         on_click=lambda e: self.app.confirm_delete_personal_data(e),
                     ),
+                    ft.Divider(height=30, color=DIVIDER_COLOR),
+                    ft.Container(
+                        ft.Column(
+                            [
+                                ft.Row(
+                                    [ft.Text(t('demo_setting_label', lang), size=15, weight=ft.FontWeight.W_500,
+                                             color=ft.Colors.WHITE, expand=True),
+                                     self.demo_switch],
+                                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                ),
+                                ft.Text(t('demo_setting_info', lang), size=12, color=ft.Colors.WHITE_70),
+                            ],
+                            spacing=2,
+                        ),
+                        width=CONTROL_WIDTH,
+                    ),
+                    self.window_setting,
                     ft.Divider(height=30, color=ft.Colors.TRANSPARENT),
                     ft.Text(f'version: {APP_VERSION}', size=12, color=ft.Colors.WHITE_60),
                     # Open-Meteo data is CC BY 4.0: the source must be cited in the app

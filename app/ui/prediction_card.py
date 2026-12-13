@@ -148,6 +148,8 @@ class PredictionCard:
             key = r['key']
             if heat and key.startswith('heat'):
                 continue                                   # the heat warning below says it better
+            if view['learning'] and key.startswith('fatigue_today'):
+                continue                                   # no "usual" yet in the first days: nothing to compare with
             text_key = f'pred_reason_{key}'
             if key.startswith('fatigue_today') and view['target'] == 'today':
                 text_key += '_yesterday'                   # made yesterday: "today" was yesterday
@@ -197,6 +199,8 @@ class PredictionCard:
         diff = view['diff']
         self.relative.value = t('pred_rel_more' if diff >= NORMAL_DAY else
                                 'pred_rel_less' if diff <= -NORMAL_DAY else 'pred_rel_usual', self.lang)
+        # the usual level is only known after a few days: until then "normal for you" would be a guess
+        self.relative.visible = not view['learning']
         self._set_scale(value)
         self._set_items(view)
         self._set_learning(view)

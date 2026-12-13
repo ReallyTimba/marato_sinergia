@@ -391,7 +391,8 @@ class EvolutionPage:
 
         return [self._card(self._tr('fatigue_card'), fatigue), self._card(self._tr('daily'), daily),
                 self._card(self._tr('summary'), habits), self._card(self._tr('symptoms_card'), symptoms),
-                *self._long_cards(rows if is_demo else evolution.load_history(evolution.LONG_DAYS)[0], is_demo, cut),
+                # the whole history (the example patient's two years too), not just the period on screen
+                *self._long_cards(evolution.load_history(evolution.LONG_DAYS)[0], is_demo, cut),
                 self._patterns_card(rows), self._notes_card(period)]
 
     # ---------------------------------------------------------------- data -> controls
@@ -444,8 +445,11 @@ class EvolutionPage:
         theme = ChartTheme.on_dark()
         series = [Series(t('evolution_fatigue', lang), [fatigue_at(d) for d in dates], x=dates, color=ACCENT)]
         if fc:
-            series.append(Series(t('evolution_forecast', lang), [forecast_at(d) for d in dates], x=dates,
-                                 color=SUN_ICON_COLOR, dash=True, show_points=False))
+            forecast = [forecast_at(d) for d in dates]
+            # a single forecast (the first days) has no line to draw: show it as a point instead
+            few = sum(v is not None for v in forecast) < 2
+            series.append(Series(t('evolution_forecast', lang), forecast, x=dates,
+                                 color=SUN_ICON_COLOR, dash=True, show_points=few))
         fatigue_chart = (
             line_chart(series, title=t('evolution_fatigue_chart', lang), theme=theme, height=CHART_HEIGHT,
                        y_min=1, y_max=10, value_format=fmt.number(1),

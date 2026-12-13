@@ -17,7 +17,7 @@ from app.ui.ui_banners import ErrorBanner
 from app.ui import ui_builder
 from app.ui.ui_builder import UIBuilder
 from app.ui.ui_screens import ConsentScreen, LanguageScreen
-from app import encryption, weather
+from app import demo_mode, encryption, weather, window_presets
 from app.prediction import service as prediction
 
 
@@ -65,14 +65,19 @@ class App:
 
     def show_home(self):
         """The home tab (the prediction) opens at once from the local data: nothing waits for the Internet."""
-        self.page.clean()
         self.page.navigation_bar.visible = True
         self.page.navigation_bar.selected_index = 0
         self.ui.refresh_home_gamification()
-        self.page.add(self.ui.home_page)
-        self.page.update()
+        self._show(self.ui.home_page)
         self.refresh_prediction()
         self.update_weather()
+
+    def _show(self, content):
+        """Put one tab on screen; while the example patient is shown, its ribbon is the page's app bar."""
+        self.page.appbar = self.ui.demo_ribbon if demo_mode.active() else None
+        self.page.clean()
+        self.page.add(content)
+        self.page.update()
 
     # ------------------------------------------------------------------ weather (model input, never shown)
 
@@ -81,7 +86,7 @@ class App:
         Weather is only an input of the model (CLAUDE.md: no screen of its own), so nothing waits for it
         and nothing is shown if it fails: the prediction works with what is already stored."""
         coords = Database.get_coords()
-        if coords and Database.get_consent('weather_location'):
+        if coords and Database.get_consent('weather_location') and not demo_mode.active():
             self.page.run_task(self._update_weather, coords)
 
     async def _update_weather(self, coords):
@@ -231,9 +236,32 @@ class App:
             self.refresh_prediction()      # back home: the card shows the latest log at once
         elif self.ui.nav_pages[i][3] is getattr(self.ui, 'costs_page', None):
             self.ui.costs_page_obj.refresh(update_page=False)
-        self.page.clean()
-        self.page.add(self.ui.nav_pages[i][3])
-        self.page.update()
+        self._show(self.ui.nav_pages[i][3])
+
+    # ------------------------------------------------------------------ window size (presentations)
+
+    def change_window(self, e):
+        """Settings list: a phone-sized window, or back to a free one."""
+        if window_presets.apply(self.page, e.control.value):
+            self.page.update()
+            if e.control.value != window_presets.FREE:
+                self.page.run_task(self.page.window.center)
+
+    # ------------------------------------------------------------------ example patient (presentations)
+
+    def toggle_demo(self, e):
+        """Settings switch: show the fictitious example patient, or go back to the real data."""
+        self.page.run_task(self._set_demo, bool(e.control.value))
+
+    async def _set_demo(self, on):
+        async with self._prediction_lock:            # no prediction refresh while the database changes
+            try:
+                await asyncio.to_thread(demo_mode.start if on else demo_mode.stop)
+            except Exception:
+                logging.exception('example patient could not be loaded')
+                self.error_banner.show(t('demo_failed', self.lang))
+        self.ui.demo_switch.value = demo_mode.active()
+        self.show_home()
 
     def load_data(self):
         if Database.lang_needed():
@@ -254,7 +282,14 @@ class App:
             self.page.update()
 
 
+WINDOW = (window_presets.FREE, False)    # --device / --size / --fixed, read in __main__
+
+
 async def main(page: ft.Page):
+    # Presentations: a phone-sized window on a computer (does nothing on phones and on the web)
+    if WINDOW[0] != window_presets.FREE and window_presets.apply(page, *WINDOW):
+        page.update()
+        await page.window.center()
     # The health data is encrypted: its key comes from the secure storage, before anything reads it.
     try:
         status = await encryption.load_key()
@@ -271,4 +306,5 @@ async def main(page: ft.Page):
 
 
 if __name__ == '__main__':
+    WINDOW = window_presets.from_command_line()     # python main.py --list-devices for the presets
     ft.run(main, assets_dir='assets')  # run app

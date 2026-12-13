@@ -1,10 +1,8 @@
 """Calendar heatmap: one cell per day, grouped by weeks."""
 from __future__ import annotations
 
-from typing import Mapping
-
 from datetime import date, timedelta
-from typing import Callable, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 import flet as ft
 
@@ -14,6 +12,34 @@ from .theme import ChartTheme, resolve
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 WEEKDAYS = ("Mo", "", "We", "", "Fr", "", "")   # Monday to Sunday
+
+
+def month_labels(first: date, n_weeks: int, month_names: Sequence[str], column_px: float,
+                 label_size: float) -> dict[int, str]:
+    """{week column: month name}. A month is named on the week that holds its 1st day; the first column
+    gets its own month too, unless the next month starts too close. A name is skipped when the previous one
+    still covers its column (names are wider than a column), so names never overlap."""
+    def columns_for(name: str) -> int:
+        width = len(name) * label_size * 0.62 + 4          # rough width of the text, in pixels
+        return max(1, -(-int(width) // max(1, int(column_px))))
+
+    wanted = []
+    for w in range(n_weeks):
+        monday = first + timedelta(weeks=w)
+        starts = [monday + timedelta(days=i) for i in range(7) if (monday + timedelta(days=i)).day == 1]
+        if starts:
+            wanted.append((w, month_names[starts[0].month - 1], True))
+        elif w == 0:
+            wanted.append((0, month_names[monday.month - 1], False))
+    labels: dict[int, str] = {}
+    free_from = 0
+    for i, (w, name, real) in enumerate(wanted):
+        if not real and i + 1 < len(wanted) and wanted[i + 1][0] < w + columns_for(name):
+            continue                                     # the 1st of the next month is right after it
+        if w >= free_from:
+            labels[w] = name
+            free_from = w + columns_for(name)
+    return labels
 
 
 def calendar_heatmap(
@@ -43,6 +69,8 @@ def calendar_heatmap(
     (by default, the minimum and maximum of the data). If there are more weeks
     than fit, you can scroll horizontally."""
     theme = resolve(theme, style)
+    month_names = month_names or MONTHS
+    weekday_labels = weekday_labels or WEEKDAYS
     value_format = value_format or fmt.number()
     color = color or theme.color(0)
     cell = cell or theme.cell_size
@@ -60,12 +88,11 @@ def calendar_heatmap(
         first = d0 - timedelta(days=d0.weekday())          # Monday of the 1st week
         n_weeks = (d1 - first).days // 7 + 1
         gap = theme.cell_gap if theme.cell_gap is not None else max(2, cell // 6)
+        labels = month_labels(first, n_weeks, month_names, cell + gap, theme.label_size)
         columns = []
         for w in range(n_weeks):
             monday = first + timedelta(weeks=w)
-            # month label: on the week containing the 1st of the month (and on the first one)
-            new_month = [monday + timedelta(days=i) for i in range(7) if (monday + timedelta(days=i)).day == 1]
-            name = month_names[new_month[0].month - 1] if new_month else (month_names[monday.month - 1] if w == 0 else "")
+            name = labels.get(w, "")
             cells = []
             for i in range(7):
                 day = monday + timedelta(days=i)
