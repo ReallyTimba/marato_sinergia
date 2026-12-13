@@ -6,6 +6,7 @@ To add a language: add a dict here and a line in LANGS in ui/ui_dropdowns.py.
 
 googletrans is gone: Open-Meteo returns city names already translated.
 """
+import logging
 
 TRANSLATIONS = {
     'en': {
@@ -170,6 +171,8 @@ TRANSLATIONS = {
         'gamification_badge_locked': 'At {n} days',
         'gamification_setting_label': 'Progress ring & badges',
         'gamification_setting_info': 'Show motivational progress ring and collectible badges. You can turn this off anytime.',
+        'colorblind_setting_label': 'Colour-blind friendly colours',
+        'colorblind_setting_info': 'Blue, yellow and orange instead of green and red, and a dot on high-fatigue days.',
         'heatmap_title': 'Logging calendar',
         'heatmap_subtitle': 'Days you recorded data.',
         'heatmap_empty': 'No logged days yet. Your calendar will fill as you record data.',
@@ -192,6 +195,7 @@ TRANSLATIONS = {
         'evolution_range_legend': 'Light band: lowest to highest. Strong band: mean ± standard deviation. Line: mean.',
         'evolution_daily': 'Day by day',
         'evolution_legend': 'One square per day. Teal: fatigue 1–3; yellow: moderate; red: high; grey: no record. White outline: symptom over 24 h.',
+        'evolution_legend_colorblind': 'One square per day. Blue: fatigue 1–3; yellow: moderate; orange with a dot: high; grey: no record. White outline: symptom over 24 h.',
         'evolution_symptoms_card': 'Symptoms (days)',
         'evolution_notes': 'Notes',
         'evolution_no_notes': 'No notes in this period.',
@@ -383,7 +387,7 @@ TRANSLATIONS = {
         # gamification & calendar heatmap
         'gamification_title': 'Tu camino',
         'gamification_subtitle': 'Cada día que registras suma y se queda contigo para siempre.',
-        'gamification_ring_label': '{current}/{goal} días con datos para la siguiente meta',
+        'gamification_ring_label': '{current} días con datos para la siguiente meta',
         'gamification_ring_done': '{current} días registrados · ¡Todas las metas alcanzadas!',
         'gamification_badges_title': 'Medallas coleccionables ({unlocked}/{total})',
         'gamification_badge_days': '{n} d',
@@ -391,6 +395,8 @@ TRANSLATIONS = {
         'gamification_badge_locked': 'A los {n} días',
         'gamification_setting_label': 'Anillo de progreso y medallas',
         'gamification_setting_info': 'Muestra el anillo de progreso y las medallas coleccionables. Puedes desactivarlo cuando quieras.',
+        'colorblind_setting_label': 'Colores aptos para daltonismo',
+        'colorblind_setting_info': 'Azul, amarillo y naranja en lugar de verde y rojo, y un punto en los días de fatiga alta.',
         'heatmap_title': 'Calendario de registros',
         'heatmap_subtitle': 'Días en los que has introducido datos.',
         'heatmap_empty': 'Aún no hay días registrados. El calendario se irá llenando a tu ritmo.',
@@ -413,6 +419,7 @@ TRANSLATIONS = {
         'evolution_range_legend': 'Banda suave: de mínima a máxima. Banda intensa: media ± desviación. Línea: media.',
         'evolution_daily': 'Día a día',
         'evolution_legend': 'Un cuadro por día. Turquesa: fatiga 1–3; amarillo: moderada; rojo: alta; gris: sin registro. Borde blanco: síntoma de más de 24 h.',
+        'evolution_legend_colorblind': 'Un cuadro por día. Azul: fatiga 1–3; amarillo: moderada; naranja con un punto: alta; gris: sin registro. Borde blanco: síntoma de más de 24 h.',
         'evolution_symptoms_card': 'Síntomas (días)',
         'evolution_notes': 'Notas',
         'evolution_no_notes': 'No hay notas en este periodo.',
@@ -604,7 +611,7 @@ TRANSLATIONS = {
         # gamification & calendar heatmap
         'gamification_title': 'El teu camí',
         'gamification_subtitle': 'Cada dia que registres suma i es queda amb tu per sempre.',
-        'gamification_ring_label': '{current}/{goal} dies amb dades per la següent meta',
+        'gamification_ring_label': '{current} dies amb dades per la següent meta',
         'gamification_ring_done': '{current} dies registrats · Totes les metes assolides!',
         'gamification_badges_title': 'Medalles col·leccionables ({unlocked}/{total})',
         'gamification_badge_days': '{n} d',
@@ -612,6 +619,8 @@ TRANSLATIONS = {
         'gamification_badge_locked': 'Als {n} dies',
         'gamification_setting_label': 'Anell de progrés i medalles',
         'gamification_setting_info': "Mostra l'anell de progrés i les medalles col·leccionables. Pots desactivar-ho quan vulguis.",
+        'colorblind_setting_label': 'Colors adaptats al daltonisme',
+        'colorblind_setting_info': 'Blau, groc i taronja en lloc de verd i vermell, i un punt als dies de fatiga alta.',
         'heatmap_title': 'Calendari de registres',
         'heatmap_subtitle': 'Dies en què has introduït dades.',
         'heatmap_empty': 'Encara no hi ha dies registrats. El calendari s’omplirà al teu ritme.',
@@ -634,6 +643,7 @@ TRANSLATIONS = {
         'evolution_range_legend': 'Banda suau: de mínima a màxima. Banda intensa: mitjana ± desviació. Línia: mitjana.',
         'evolution_daily': 'Dia a dia',
         'evolution_legend': 'Un quadre per dia. Turquesa: fatiga 1–3; groc: moderada; vermell: alta; gris: sense registre. Vora blanca: símptoma de més de 24 h.',
+        'evolution_legend_colorblind': 'Un quadre per dia. Blau: fatiga 1–3; groc: moderada; taronja amb un punt: alta; gris: sense registre. Vora blanca: símptoma de més de 24 h.',
         'evolution_symptoms_card': 'Símptomes (dies)',
         'evolution_notes': 'Notes',
         'evolution_no_notes': 'No hi ha notes en aquest període.',
@@ -673,6 +683,21 @@ TRANSLATIONS = {
 }
 
 
+class _KeepMissing(dict):
+    """format_map() helper: a placeholder nobody passed stays as written instead of raising."""
+    def __missing__(self, name):
+        return '{' + name + '}'
+
+
 def t(key, lang='ca', **kwargs):
     output_text = TRANSLATIONS.get(lang, {}).get(key) or TRANSLATIONS['en'].get(key, key)
-    return output_text.format(**kwargs)
+    try:
+        return output_text.format(**kwargs)
+    except (KeyError, IndexError, ValueError):
+        # A translation with a placeholder the code no longer passes must never stop the app:
+        # show the text with the placeholder left in, and log it so it gets fixed.
+        logging.warning('translation %r (%s) does not match its arguments %s', key, lang, sorted(kwargs))
+        try:
+            return output_text.format_map(_KeepMissing(kwargs))
+        except (IndexError, ValueError):
+            return output_text

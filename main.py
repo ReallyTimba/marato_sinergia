@@ -17,7 +17,7 @@ from app.ui.ui_banners import ErrorBanner
 from app.ui import ui_builder
 from app.ui.ui_builder import UIBuilder
 from app.ui.ui_screens import ConsentScreen, LanguageScreen
-from app import demo_mode, encryption, weather, window_presets
+from app import demo_mode, encryption, palette, weather, window_presets
 from app.prediction import service as prediction
 
 
@@ -49,6 +49,7 @@ class App:
         self.page.on_app_lifecycle_state_change = self._on_lifecycle_change
 
         self.language_screen = LanguageScreen(self, on_complete=self._on_language_complete, lang=self.lang)
+        palette.use_setting(Database.get('colorblind'))   # before any screen is built
         if not Database.lang_needed():
             self._build_ui()
 
@@ -167,6 +168,25 @@ class App:
             self.update_weather()
         self.page.update()
 
+    def change_colorblind(self, e):
+        """Settings switch: colour-blind friendly colours. Colours are read when a screen is built,
+        so the screens are rebuilt and Settings shown again."""
+        Database.set(colorblind=int(bool(e.control.value)))
+        demo_mode.set_on_real(colorblind=int(bool(e.control.value)))   # kept after the example patient
+        palette.use_setting(e.control.value)
+        self._rebuild_ui()
+
+    def _rebuild_ui(self):
+        """New screens with the current colours, back on the Settings tab."""
+        self._build_ui()
+        self.ui.demo_switch.value = demo_mode.active()
+        self.page.navigation_bar.visible = True
+        self.page.navigation_bar.selected_index = next(
+            i for i, p in enumerate(self.ui.nav_pages) if p[3] is self.ui.settings_page)
+        self.ui.refresh_consents()
+        self._show(self.ui.settings_page)
+        self.refresh_prediction()            # fills the new home card
+
     def change_gamification(self, e):
         Database.set_gamification_enabled(e.control.value)
         self.ui.refresh_home_gamification()
@@ -251,6 +271,9 @@ class App:
             except Exception:
                 logging.exception('example patient could not be loaded')
                 self.error_banner.show(t('demo_failed', self.lang))
+        if bool(Database.get('colorblind')) != palette.colorblind():   # changed inside the example patient
+            palette.use_setting(Database.get('colorblind'))
+            self._build_ui()
         self.ui.demo_switch.value = demo_mode.active()
         self.show_home()
 

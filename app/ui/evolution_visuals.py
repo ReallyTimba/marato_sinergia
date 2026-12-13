@@ -3,7 +3,10 @@ import datetime
 
 import flet as ft
 
-LOW, MID, HIGH, EMPTY = '#4DD0C1', '#FFD166', '#FF8A80', '#26FFFFFF'
+from app import palette
+
+EMPTY = '#26FFFFFF'          # a day without a record
+DOT = '#0B2230'              # colour-blind scheme: the dot on high-fatigue days
 
 
 def _text(value, size=13, color=ft.Colors.WHITE_70, **kwargs):
@@ -16,10 +19,10 @@ def _track(segments, height=8):
                    for share, color in segments if int(share * 100) > 0], spacing=0)
 
 
-def meter(label, shown, value, top, color=LOW):
+def meter(label, shown, value, top, color=None):
     """Label and number, with a bar showing `value` out of `top` (empty if there is no value)."""
     share = 0 if value is None or not top else max(0, min(1, value / top))
-    bar = _track([(share, color), (1 - share, EMPTY)])
+    bar = _track([(share, color or palette.color('low')), (1 - share, EMPTY)])
     return ft.Column([ft.Row([_text(label, expand=True),
                               _text(shown, 14, ft.Colors.WHITE, weight=ft.FontWeight.BOLD)]),
                       ft.Container(bar, border_radius=4, clip_behavior=ft.ClipBehavior.HARD_EDGE)], spacing=3)
@@ -42,7 +45,7 @@ def fatigue_color(value, cut):
     """Colour of a day's fatigue, as in the day strip: none, 1-3, moderate, high (>= the model's cut)."""
     if value is None:
         return EMPTY
-    return HIGH if cut is not None and value >= cut else MID if value >= 4 else LOW
+    return palette.color('high' if cut is not None and value >= cut else 'mid' if value >= 4 else 'low')
 
 
 def day_strip(rows, start, days, cut, on_day):
@@ -53,7 +56,11 @@ def day_strip(rows, start, days, cut, on_day):
         day = start + datetime.timedelta(days=i)
         row = by_date.get(day.isoformat(), {})
         value = row.get('fatigue')
+        high = value is not None and cut is not None and value >= cut
+        # colour-blind scheme: high days also get a dot, so colour is not the only cue
+        dot = ft.Container(width=6, height=6, border_radius=3, bgcolor=DOT) if high and palette.colorblind() else None
         cells.append(ft.Container(
+            dot, alignment=ft.Alignment.CENTER if dot else None,
             width=18, height=18, border_radius=4, bgcolor=fatigue_color(value, cut),
             on_click=lambda e, day=day: on_day(day),
             border=ft.Border.all(2, ft.Colors.WHITE) if row.get('symptoms_over_24h') else None,

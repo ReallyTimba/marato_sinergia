@@ -11,6 +11,7 @@ from app.data_input import (
     InputTheme, MultiChoice, Option, SingleChoice, Toggle, set_locale,
 )
 from app.db_manager import Database
+from app import palette
 from app.ui.ui_theme import make_card, make_input_border
 
 TABLE = 'daily_log'
@@ -19,7 +20,6 @@ NIGHT_HOUR = DAY_START_HOUR   # before this hour the screen opens on "yesterday"
 DEFAULT_SLEEP = 7
 MAX_SLEEP = 18         # slider end; above 16 a warning is shown
 
-GOOD, FAIR, HIGH, BAD = '#7BE0A3', SUN_ICON_COLOR, '#FFA45C', '#FF8A80'
 INTEGER_KEYS = ('fatigue', 'stress', 'sleep_quality')   # sliders may return floats
 
 
@@ -51,6 +51,10 @@ TEXTS = {
     'relapse': tr('Podria ser un brot. Contacta amb el teu equip clínic.',
                   'Podría ser un brote. Contacta con tu equipo clínico.',
                   'This could be a relapse. Contact your clinical team.'),
+    'relapse_infection': tr(
+        'Amb febre o infecció els símptomes poden empitjorar sense que sigui un brot. Contacta igualment amb el teu equip clínic.',
+        'Con fiebre o infección los síntomas pueden empeorar sin que sea un brote. Contacta igualmente con tu equipo clínico.',
+        'With fever or infection, symptoms can worsen without it being a relapse. Contact your clinical team anyway.'),
     'sleep': tr('Quantes hores has dormit aquesta nit?', '¿Cuántas horas has dormido esta noche?',
                 'How many hours did you sleep last night?'),
     'sleep_confirm': tr('Confirmar {h} h', 'Confirmar {h} h', 'Confirm {h} h'),
@@ -103,20 +107,20 @@ SLEEP_FACES = [
 ]
 
 
-# value -> (highest value of the level, word, colour), used by the big indicator above each slider
+# value -> (highest value of the level, word, colour role of app/palette.py), for the big indicator above each slider
 LEVELS = {
-    'fatigue': [(2, tr('Molt poca', 'Muy poca', 'Very little'), GOOD), (4, tr('Lleu', 'Leve', 'Mild'), GOOD),
-                (6, tr('Moderada', 'Moderada', 'Moderate'), FAIR), (8, tr('Alta', 'Alta', 'High'), HIGH),
-                (10, tr('Extrema', 'Extrema', 'Extreme'), BAD)],
-    'stress': [(0, tr('Gens', 'Nada', 'None'), GOOD), (3, tr('Poc', 'Poco', 'Low'), GOOD),
-               (6, tr('Moderat', 'Moderado', 'Moderate'), FAIR), (8, tr('Alt', 'Alto', 'High'), HIGH),
-               (10, tr('Extrem', 'Extremo', 'Extreme'), BAD)],
-    'sleep_quality': [(1, tr('Molt malament', 'Muy mal', 'Very badly'), BAD),
-                      (2, tr('Malament', 'Mal', 'Badly'), HIGH), (3, tr('Regular', 'Regular', 'So-so'), FAIR),
-                      (4, tr('Bé', 'Bien', 'Well'), GOOD), (5, tr('Molt bé', 'Muy bien', 'Very well'), GOOD)],
-    'sleep_hours': [(4.5, tr('Molt poques', 'Muy pocas', 'Very few'), BAD),
-                    (6.5, tr('Poques', 'Pocas', 'Few'), FAIR), (9.5, tr('Bon descans', 'Buen descanso', 'Good rest'), GOOD),
-                    (MAX_SLEEP, tr('Moltes', 'Muchas', 'Many'), FAIR)],
+    'fatigue': [(2, tr('Molt poca', 'Muy poca', 'Very little'), 'low'), (3, tr('Lleu', 'Leve', 'Mild'), 'low'),
+                (5, tr('Moderada', 'Moderada', 'Moderate'), 'mid'), (8, tr('Alta', 'Alta', 'High'), 'high'),
+                (10, tr('Extrema', 'Extrema', 'Extreme'), 'high')],
+    'stress': [(0, tr('Gens', 'Nada', 'None'), 'good'), (3, tr('Poc', 'Poco', 'Low'), 'good'),
+               (6, tr('Moderat', 'Moderado', 'Moderate'), 'fair'), (8, tr('Alt', 'Alto', 'High'), 'warn'),
+               (10, tr('Extrem', 'Extremo', 'Extreme'), 'bad')],
+    'sleep_quality': [(1, tr('Molt malament', 'Muy mal', 'Very badly'), 'bad'),
+                      (2, tr('Malament', 'Mal', 'Badly'), 'warn'), (3, tr('Regular', 'Regular', 'So-so'), 'fair'),
+                      (4, tr('Bé', 'Bien', 'Well'), 'good'), (5, tr('Molt bé', 'Muy bien', 'Very well'), 'good')],
+    'sleep_hours': [(4.5, tr('Molt poques', 'Muy pocas', 'Very few'), 'bad'),
+                    (6.5, tr('Poques', 'Pocas', 'Few'), 'fair'), (9.5, tr('Bon descans', 'Buen descanso', 'Good rest'), 'good'),
+                    (MAX_SLEEP, tr('Moltes', 'Muchas', 'Many'), 'fair')],
 }
 
 
@@ -124,7 +128,13 @@ def level_of(key, value):
     """(index, word, colour) of the level a value belongs to."""
     levels = LEVELS[key]
     index = next((i for i, level in enumerate(levels) if value <= level[0]), len(levels) - 1)
-    return index, levels[index][1], levels[index][2]
+    return index, levels[index][1], palette.color(levels[index][2])
+
+
+def number_text(value, lang):
+    """7.5 -> '7,5' in Catalan and Spanish."""
+    text = f'{value:g}'
+    return text if lang == 'en' else text.replace('.', ',')
 
 
 class TouchScale:
@@ -286,7 +296,7 @@ class DailyLogger:
         else:
             index, label, color = level_of(key, value)
             text = label[self.lang]
-            number.value = f'{value:g} h' if key == 'sleep_hours' else f'{value:g}'
+            number.value = f'{number_text(value, self.lang)} h' if key == 'sleep_hours' else f'{value:g}'
         if key == 'sleep_hours':
             face.icon = ft.Icons.BEDTIME
         else:
@@ -364,14 +374,14 @@ class DailyLogger:
 
         self.status = ft.Text(size=14, color=ft.Colors.WHITE_70)
         self.over_card = self._card(over_24h.control)
+        self.relapse_text = ft.Text(size=17, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE, expand=True)
         self.relapse_card = self._card(
             ft.Row([ft.Icon(ft.Icons.WARNING_AMBER_ROUNDED, color=SUN_ICON_COLOR, size=32),
-                    ft.Text(self._t('relapse'), size=17, weight=ft.FontWeight.BOLD,
-                            color=ft.Colors.WHITE, expand=True)]),
+                    self.relapse_text]),
             border=ft.Border.all(2, SUN_ICON_COLOR),
         )
         self.sleep_button = ft.OutlinedButton(
-            self._t('sleep_confirm').format(h=f'{self.sleep_start:g}'), icon=ft.Icons.CHECK,
+            self._t('sleep_confirm').format(h=number_text(self.sleep_start, self.lang)), icon=ft.Icons.CHECK,
             style=ft.ButtonStyle(color=ft.Colors.WHITE, side=ft.BorderSide(1, BORDER_COLOR)),
             on_click=self._confirm_sleep,
         )
@@ -428,6 +438,9 @@ class DailyLogger:
             self.fields['symptoms_over_24h'].value = None
         self.over_card.visible = symptoms
         self.relapse_card.visible = symptoms and self.fields['symptoms_over_24h'].value is True
+
+        infection = 'fever' in (self.fields['symptoms'].value or [])
+        self.relapse_text.value = self._t('relapse_infection' if infection else 'relapse')
 
         for key in self.indicators:
             self._update_indicator(key)

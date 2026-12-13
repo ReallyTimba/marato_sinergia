@@ -15,7 +15,8 @@ import flet as ft
 
 from app.config import ICON_COLOR, SUN_ICON_COLOR
 from app.translations import t
-from app.ui.ui_dailylogger import BAD, SLEEP_FACES, level_of
+from app import palette
+from app.ui.ui_dailylogger import SLEEP_FACES, level_of
 from app.ui.ui_theme import make_card
 
 MUTED = ft.Colors.WHITE_70
@@ -61,8 +62,8 @@ class PredictionCard:
             spacing=16,
         )
 
-        self.relapse = self._item(ft.Icons.LOCAL_HOSPITAL, t('pred_alert_possible_relapse', lang), BAD, bold=True)
-        self.relapse_box = ft.Container(self.relapse, padding=12, border_radius=14, border=ft.Border.all(2, BAD),
+        self.relapse = self._item(ft.Icons.LOCAL_HOSPITAL, t('pred_alert_possible_relapse', lang), palette.color('bad'), bold=True)
+        self.relapse_box = ft.Container(self.relapse, padding=12, border_radius=14, border=ft.Border.all(2, palette.color('bad')),
                                         bgcolor=CIRCLE_BG, visible=False)
         self.items = ft.Column(spacing=12)
 
