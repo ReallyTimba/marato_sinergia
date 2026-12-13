@@ -291,6 +291,40 @@ def main():
         missing = [k for k in TRANSLATIONS['en'] if k.startswith('pred_') and
                    any(k not in TRANSLATIONS[lang] for lang in ('ca', 'es'))]
         check('every pred_ text is translated', not missing)
+
+    print('window size for presentations')
+    import flet as ft
+    from app import window_presets as wp
+
+    class Window:
+        width = height = None
+        resizable = True
+
+    def page(platform, web=False):
+        return type('Page', (), {'platform': platform, 'web': web, 'window': Window()})()
+
+    check('presets and WxH sizes', wp.size_of('pixel-7') == (412, 915) and wp.size_of('400x850') == (400, 850)
+          and wp.size_of('400×850') == (400, 850) and wp.size_of(wp.FREE) is None)
+    try:
+        wp.size_of('nokia')
+        unknown = False
+    except ValueError:
+        unknown = True
+    check('an unknown device is refused', unknown)
+    check('--size wins over --device, --fixed is read, Flet arguments are left alone',
+          wp.from_command_line(['--device', 'iphone-se', '--size', '420x900', '--fixed', '--other']) == ('420x900', True))
+    desktop = page(ft.PagePlatform.LINUX)
+    check('a desktop window takes the size', wp.apply(desktop, 'iphone-se', lock=True)
+          and (desktop.window.width, desktop.window.height) == (375, 667) and not desktop.window.resizable)
+    check('free size makes it resizable again', wp.apply(desktop, wp.FREE) and desktop.window.resizable
+          and wp.current == wp.FREE)
+    phone, web = page(ft.PagePlatform.ANDROID), page(ft.PagePlatform.LINUX, web=True)
+    check('nothing on a phone or in a browser', not wp.apply(phone, 'pixel-7') and phone.window.width is None
+          and not wp.apply(web, 'pixel-7'))
+    wp.fixed = False
+    missing = [k for k in ('window_setting_label', 'window_setting_info', 'window_free')
+               if any(k not in TRANSLATIONS[lang] for lang in ('ca', 'es', 'en'))]
+    check('window setting texts in ca / es / en', not missing)
     print('all checks passed')
 
 
