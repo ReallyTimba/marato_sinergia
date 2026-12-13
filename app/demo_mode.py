@@ -30,7 +30,7 @@ from app.encryption import Cipher
 
 DEMO_DB_FILE = os.path.join(DATA_DIR, 'demo.db1')
 # settings copied from the real database, so the demo speaks the user's language
-COPIED_SETTINGS = ('lang', 'lang_selected', 'city_set', 'country_set', 'lat', 'lon',
+COPIED_SETTINGS = ('lang', 'lang_selected', 'city_set', 'country_set', 'lat', 'lon', 'colorblind',
                    'gamification_enabled', 'disease_type')
 # usual daily maximum in Barcelona by month (°C), for invented but believable weather
 MONTH_T_MAX = (14, 15, 17, 19, 22, 26, 29, 29, 26, 22, 17, 14)
@@ -153,6 +153,20 @@ def start():
     except Exception:
         stop()
         raise
+
+
+def set_on_real(**values):
+    """A display preference changed while the example patient is shown (colour-blind colours) is the
+    person's own: save it on the real database too. Settings are not health data and are not encrypted,
+    so no key is needed. Does nothing when the demo is off."""
+    if _real is None:
+        return
+    shown = Database.DB_FILE
+    Database.DB_FILE = _real[0]
+    try:
+        Database.set(**values)
+    finally:
+        Database.DB_FILE = shown
 
 
 def stop():

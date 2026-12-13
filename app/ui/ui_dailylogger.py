@@ -11,7 +11,7 @@ from app.data_input import (
     InputTheme, MultiChoice, Option, SingleChoice, Toggle, set_locale,
 )
 from app.db_manager import Database
-from app.ui.evolution_visuals import HIGH as RED, LOW as TURQUOISE, MID as YELLOW
+from app import palette
 from app.ui.ui_theme import make_card, make_input_border
 
 TABLE = 'daily_log'
@@ -20,7 +20,6 @@ NIGHT_HOUR = DAY_START_HOUR   # before this hour the screen opens on "yesterday"
 DEFAULT_SLEEP = 7
 MAX_SLEEP = 18         # slider end; above 16 a warning is shown
 
-GOOD, FAIR, HIGH, BAD = '#7BE0A3', SUN_ICON_COLOR, '#FFA45C', '#FF8A80'
 INTEGER_KEYS = ('fatigue', 'stress', 'sleep_quality')   # sliders may return floats
 
 
@@ -108,20 +107,20 @@ SLEEP_FACES = [
 ]
 
 
-# value -> (highest value of the level, word, colour), used by the big indicator above each slider
+# value -> (highest value of the level, word, colour role of app/palette.py), for the big indicator above each slider
 LEVELS = {
-    'fatigue': [(2, tr('Molt poca', 'Muy poca', 'Very little'), TURQUOISE), (3, tr('Lleu', 'Leve', 'Mild'), TURQUOISE),
-                (5, tr('Moderada', 'Moderada', 'Moderate'), YELLOW), (8, tr('Alta', 'Alta', 'High'), RED),
-                (10, tr('Extrema', 'Extrema', 'Extreme'), RED)],
-    'stress': [(0, tr('Gens', 'Nada', 'None'), GOOD), (3, tr('Poc', 'Poco', 'Low'), GOOD),
-               (6, tr('Moderat', 'Moderado', 'Moderate'), FAIR), (8, tr('Alt', 'Alto', 'High'), HIGH),
-               (10, tr('Extrem', 'Extremo', 'Extreme'), BAD)],
-    'sleep_quality': [(1, tr('Molt malament', 'Muy mal', 'Very badly'), BAD),
-                      (2, tr('Malament', 'Mal', 'Badly'), HIGH), (3, tr('Regular', 'Regular', 'So-so'), FAIR),
-                      (4, tr('Bé', 'Bien', 'Well'), GOOD), (5, tr('Molt bé', 'Muy bien', 'Very well'), GOOD)],
-    'sleep_hours': [(4.5, tr('Molt poques', 'Muy pocas', 'Very few'), BAD),
-                    (6.5, tr('Poques', 'Pocas', 'Few'), FAIR), (9.5, tr('Bon descans', 'Buen descanso', 'Good rest'), GOOD),
-                    (MAX_SLEEP, tr('Moltes', 'Muchas', 'Many'), FAIR)],
+    'fatigue': [(2, tr('Molt poca', 'Muy poca', 'Very little'), 'low'), (3, tr('Lleu', 'Leve', 'Mild'), 'low'),
+                (5, tr('Moderada', 'Moderada', 'Moderate'), 'mid'), (8, tr('Alta', 'Alta', 'High'), 'high'),
+                (10, tr('Extrema', 'Extrema', 'Extreme'), 'high')],
+    'stress': [(0, tr('Gens', 'Nada', 'None'), 'good'), (3, tr('Poc', 'Poco', 'Low'), 'good'),
+               (6, tr('Moderat', 'Moderado', 'Moderate'), 'fair'), (8, tr('Alt', 'Alto', 'High'), 'warn'),
+               (10, tr('Extrem', 'Extremo', 'Extreme'), 'bad')],
+    'sleep_quality': [(1, tr('Molt malament', 'Muy mal', 'Very badly'), 'bad'),
+                      (2, tr('Malament', 'Mal', 'Badly'), 'warn'), (3, tr('Regular', 'Regular', 'So-so'), 'fair'),
+                      (4, tr('Bé', 'Bien', 'Well'), 'good'), (5, tr('Molt bé', 'Muy bien', 'Very well'), 'good')],
+    'sleep_hours': [(4.5, tr('Molt poques', 'Muy pocas', 'Very few'), 'bad'),
+                    (6.5, tr('Poques', 'Pocas', 'Few'), 'fair'), (9.5, tr('Bon descans', 'Buen descanso', 'Good rest'), 'good'),
+                    (MAX_SLEEP, tr('Moltes', 'Muchas', 'Many'), 'fair')],
 }
 
 
@@ -129,7 +128,7 @@ def level_of(key, value):
     """(index, word, colour) of the level a value belongs to."""
     levels = LEVELS[key]
     index = next((i for i, level in enumerate(levels) if value <= level[0]), len(levels) - 1)
-    return index, levels[index][1], levels[index][2]
+    return index, levels[index][1], palette.color(levels[index][2])
 
 
 def number_text(value, lang):

@@ -243,6 +243,56 @@ def main():
               words[i + 1:i + 3] == [TRANSLATIONS['en']['evolution_day_fatigue'], '9']
               and words[j + 1:j + 3] == [TRANSLATIONS['en']['evolution_day_fatigue'], '–'])
         check('... with the colour of the day strip', squares(notes_card) == [fatigue_color(9, cut), fatigue_color(None, cut)])
+
+        print('colour-blind scheme')
+        from app import palette
+        from app.ui.evolution_visuals import day_strip
+        from app.ui.ui_dailylogger import level_of
+        check('both schemes paint the same roles', set(palette.SCHEMES['default']) == set(palette.SCHEMES['colorblind']))
+        sims = {   # Machado et al. 2009, full severity, on linear RGB
+            'protanopia': ((0.152286, 1.052583, -0.204868), (0.114503, 0.786281, 0.099216), (-0.003882, -0.048116, 1.051998)),
+            'deuteranopia': ((0.367322, 0.860646, -0.227968), (0.280085, 0.672501, 0.047413), (-0.011820, 0.042940, 0.968881)),
+            'tritanopia': ((1.255528, -0.076749, -0.178779), (-0.078411, 0.930809, 0.147602), (0.004733, 0.691367, 0.303900)),
+        }
+
+        def oklab(hex_colour, sim=None):
+            rgb = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            rgb = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            if sim:
+                rgb = [min(1, max(0, sum(m * c for m, c in zip(row, rgb)))) for row in sims[sim]]
+            lms = [sum(m * c for m, c in zip(row, rgb)) ** (1 / 3) for row in (
+                (0.4122214708, 0.5363325363, 0.0514459929), (0.2119034982, 0.6806995451, 0.1073969566),
+                (0.0883024619, 0.2817188376, 0.6299787005))]
+            return [sum(m * c for m, c in zip(row, lms)) for row in (
+                (0.2104542553, 0.7936177850, -0.0040720468), (1.9779984951, -2.4285922050, 0.4505937099),
+                (0.0259040371, 0.7827717662, -0.8086757660))]
+
+        def closest(roles, sim):
+            colours = [palette.SCHEMES['colorblind'][r] for r in roles] + ['#134E78', '#157D6E']   # + the cards
+            pairs = [(a, b) for i, a in enumerate(colours) for b in colours[i + 1:] if not {a, b} <= {'#134E78', '#157D6E'}]
+            return min(100 * sum((x - y) ** 2 for x, y in zip(oklab(a, sim), oklab(b, sim))) ** 0.5 for a, b in pairs)
+        worst = {sim: round(min(closest(('low', 'mid', 'high'), sim), closest(('good', 'fair', 'warn'), sim)), 1)
+                 for sim in sims}
+        check(f'colour-blind levels stay apart (OKLab dE >= 15) with every colour blindness {worst}',
+              min(worst.values()) >= 15)
+        palette.use('colorblind')
+        check('the log, the card and the strip take the colour-blind colours',
+              level_of('fatigue', 9)[2] == palette.ORANGE and level_of('stress', 0)[2] == palette.BLUE
+              and fatigue_color(5, cut) == palette.YELLOW)
+        rows = [{'date': (today - datetime.timedelta(days=k)).isoformat(), 'fatigue': f} for k, f in ((2, 2), (1, 5), (0, 9))]
+        strip = day_strip(rows, today - datetime.timedelta(days=2), 3, cut, lambda d: None)
+        cells = strip.controls[0].controls
+        check('high-fatigue days also get a dot (colour is not the only cue)',
+              [c.content is not None for c in cells] == [False, False, True])
+        for lang in ('ca', 'es', 'en'):
+            page = EvolutionPage(FakeUI(), lang)
+            page.set_view(True)
+            page.refresh()
+        check('progress and clinician views render in ca / es / en with the colour-blind scheme', True)
+        palette.use('default')
+        strip = day_strip(rows, today - datetime.timedelta(days=2), 3, cut, lambda d: None)
+        check('default scheme: colours and day strip as before',
+              level_of('fatigue', 9)[2] == '#FF8A80' and all(c.content is None for c in strip.controls[0].controls))
         reset()
 
     print('first days (still learning the usual level)')
@@ -357,12 +407,12 @@ def main():
         check('a placeholder nobody passes never raises', t('gamification_ring_label', 'ca') and
               t('pred_heat', 'es', wrong=1) is not None)
         from app.ui.ui_gamification import build_gamification_card
-        from app.ui.ui_theme import make_card
+        from app.ui.ui_theme import make_card as ring_card
 
         class RingUI:           # what the ring card uses of UIBuilder
             @staticmethod
             def widget(content, **kwargs):
-                return make_card(content, **kwargs)
+                return ring_card(content, **kwargs)
         for lang in ('ca', 'es', 'en'):
             for n in (0, 2, 3, 40, 1000):
                 build_gamification_card(RingUI(), gamification.progress_summary(n), lang)

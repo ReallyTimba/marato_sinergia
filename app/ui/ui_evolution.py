@@ -13,7 +13,8 @@ from app.config import (
 )
 from app.prediction import service
 from app.translations import t
-from app.ui.evolution_visuals import HIGH, MID, day_strip, fatigue_color, meter, range_bar
+from app import palette
+from app.ui.evolution_visuals import day_strip, fatigue_color, meter, range_bar
 from app.ui.ui_dailylogger import SYMPTOMS
 
 CHART_HEIGHT = 250
@@ -223,7 +224,7 @@ class EvolutionPage:
         bars = []
         for label, group in (('up_to', 'low'), ('above', 'high')):
             name = f"{self._tr(label, cut=limit)} · {self._tr('n_days', n=p['n_' + group])}"
-            bars.append(meter(name, one(p[group]), p[group], 10, MID))
+            bars.append(meter(name, one(p[group]), p[group], 10, palette.color('mid')))
         gap = p['high'] - p['low']
         verdict = self._tr('same') if abs(gap) < 0.5 else self._tr('diff', d=_signed(round(p['high'], 1) - round(p['low'], 1)))
         return bars + [ft.Text(verdict, size=12, color=ft.Colors.WHITE)]
@@ -390,18 +391,18 @@ class EvolutionPage:
 
         daily = [day_strip(period, start, s['days'], cut, open_day),
                  ft.Text(self._tr('tap_hint'), size=12, color=ft.Colors.WHITE), detail,
-                 ft.Text(self._tr('legend'), size=11, color=ft.Colors.WHITE_60),
-                 bar('high', 'high', s['logged'], HIGH, show(s['high'], lambda v: f"{v} / {s['logged']}")),
+                 ft.Text(self._tr('legend_colorblind' if palette.colorblind() else 'legend'), size=11, color=ft.Colors.WHITE_60),
+                 bar('high', 'high', s['logged'], palette.color('high'), show(s['high'], lambda v: f"{v} / {s['logged']}")),
                  self._line(self._tr('streak'), show(s['streak'], str))]
 
         habits = [bar('logged', 'logged', s['days'], shown=f"{s['logged']} / {s['days']}"),
                   bar('sleep', 'sleep', 12), bar('quality', 'quality', 5),
                   bar('avg_stress', 'stress', 10), bar('avg_activity', 'activity', 3)]
 
-        symptoms = [bar('symptom_days', 'symptom_days', s['logged'], MID, str(s['symptom_days'])),
-                    bar('over_24h', 'over_24h', s['logged'], HIGH, str(s['over_24h']))]
+        symptoms = [bar('symptom_days', 'symptom_days', s['logged'], palette.color('mid'), str(s['symptom_days'])),
+                    bar('over_24h', 'over_24h', s['logged'], palette.color('high'), str(s['over_24h']))]
         # days with each symptom, most frequent first: diary names, or the patient's own words
-        symptoms += [meter(SYMPTOMS[k][self.lang] if k in SYMPTOMS else k, str(n), n, s['logged'], MID)
+        symptoms += [meter(SYMPTOMS[k][self.lang] if k in SYMPTOMS else k, str(n), n, s['logged'], palette.color('mid'))
                      for k, n in s['symptoms'].most_common()]
 
         return [self._card(self._tr('fatigue_card'), fatigue), self._card(self._tr('daily'), daily),
@@ -421,7 +422,7 @@ class EvolutionPage:
         try:
             fc = evolution.forecasts(rows, is_demo)
             cut = evolution.high_fatigue_cut()
-            thresholds = [Threshold(cut, t('evolution_high_line', lang), '#FF8A80')]
+            thresholds = [Threshold(cut, t('evolution_high_line', lang), palette.color('high'))]
         except Exception:   # the model is an extra here: the history must show anyway
             logging.exception('evolution: forecasts not available')
             fc, thresholds, cut = {}, [], None

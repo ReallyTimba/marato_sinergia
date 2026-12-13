@@ -34,6 +34,7 @@ class Database:
         'lang': "TEXT DEFAULT 'ca'",
         'lang_selected': 'INTEGER DEFAULT 0',
         'gamification_enabled': 'INTEGER DEFAULT 1',
+        'colorblind': 'INTEGER DEFAULT 0',    # colour-blind friendly colours (app/palette.py)
         'disease_type': "TEXT DEFAULT 'em'",  # 'em' | 'ela'
         'key_check': 'BLOB',                  # "ok" encrypted with the database key: tells if a key fits
         'db_id': 'TEXT',                      # random id of this database: names its key in the secure storage

@@ -46,7 +46,7 @@ What it does **not** do: diagnose, or predict a real relapse. A new or worse sym
 | Professional view (Progress tab): 30 / 90 / 180 days, day by day, symptoms, habits, months, seasons, heat | done |
 | Hidden cost (Support tab): expenses and care hours, aids with waiting days, EQ-5D-5L, aid guidance, MS / ALS | done |
 | Gamification: cumulative days ring, badges, logging calendar (can be turned off) | done |
-| Settings: consents, delete my data, city, gamification, example patient, window size | done |
+| Settings: consents, delete my data, city, gamification, colour-blind colours, example patient, window size | done |
 | Encryption of the health data on the device (AES-256-GCM, key in the secure storage) | done |
 | Presentation mode: a fictitious example patient on every screen, real data untouched | done |
 
@@ -209,6 +209,7 @@ app/
   encryption.py         AES-256-GCM for the health tables; key in the secure storage (load_key / use_key_file)
   demo_mode.py          example patient for presentations, on a separate temporary database (start / stop)
   window_presets.py     phone-sized windows on a computer (--device / --size, Settings → Window size)
+  palette.py            colours that carry a meaning (fatigue, stress, sleep levels), default and colour-blind
   weather.py            Open-Meteo, no API key: search_city() and the daily weather for the model
   translations.py       t('key', lang): ca / es / en
   evolution.py          data of the Progress tab: history, forecasts shown, summary, professional view, seasons
@@ -257,6 +258,11 @@ first: `App.show_home()` selects tab 0.
 `self.small_widget(icon, title, value)` gives a tile with icon, title and value centred under each other
 (like the tiles of the Progress tab). Sizes shared by all screens are at the top of `ui_builder.py`:
 `TILE_HEIGHT`, `CONTROL_WIDTH`, `GAP`. Change them there, not in each widget, so everything stays aligned.
+
+**Colours that mean something** (a level of fatigue, stress or sleep, a warning): use
+`palette.color('low' | 'mid' | 'high' | 'good' | 'fair' | 'warn' | 'bad')` from `app/palette.py`, never a hex,
+so Settings → *Colour-blind friendly colours* (blue / yellow / orange, and a dot on high-fatigue days) also
+changes them. Read the colour when the screen is built; always keep a word or a number next to it.
 
 **Save a new setting.** Add a column to `Database.COLUMNS` (e.g. `'notifications': 'INTEGER DEFAULT 1'`),
 then `Database.set(notifications=0)` / `Database.get('notifications')`.
