@@ -50,6 +50,26 @@ What it does **not** do: diagnose, or predict a real relapse. A new or worse sym
 | Encryption of the health data on the device (AES-256-GCM, key in the secure storage) | done |
 | Presentation mode: a fictitious example patient on every screen, real data untouched | done |
 
+## Why it is designed this way
+
+- **Fatigue is the most common symptom.** Up to 95% of people with MS have it, according to the unified
+  neurorehabilitation protocol of Esclerosis Múltiple España
+  ([NeuroEM, 2025](https://esclerosismultiple.com/publicacion/protocolo-unificado-de-neurorrehabilitacion-proyecto-neuroem/)).
+- **The daily question is the kind of scale clinicians already use.** The same protocol lists the visual
+  analogue scale of fatigue to measure it, and diaries and apps among the tools for periodic assessment.
+  The app asks for fatigue on a 1–10 scale, like the study the model was trained on.
+- **People stop using health apps quickly, and long questionnaires are skipped.** In Floodlight Open, a
+  smartphone study with 1350 people who declared MS
+  ([Oh et al., Scientific Reports 2024](https://doi.org/10.1038/s41598-023-49299-4)), they did the active tests
+  for 5.6 weeks on average (10.3 weeks among those who stayed past the first week). Of the 284 who never
+  finished a whole test session, 99% still answered its short mood question: the longer tests were the ones
+  dropped. Older people and those also followed in a clinical study kept using the app longer. Hence a log of
+  under 30 seconds, weather added on its own, badges that never punish a missed day, and a view to share with
+  the clinician.
+- **Those who stay give enough data to personalise.** A few days are enough to learn the patient's usual
+  level; the personal reactions (heat, sleep, stress) need weeks to months, which is how long the persistent
+  users of Floodlight Open stayed.
+
 ## How the prediction works
 
 The model was trained on a real study of daily fatigue reports and wristband data (54 MS patients and 25
