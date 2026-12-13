@@ -17,7 +17,7 @@ from app.ui.ui_banners import ErrorBanner
 from app.ui import ui_builder
 from app.ui.ui_builder import UIBuilder
 from app.ui.ui_screens import ConsentScreen, LanguageScreen
-from app import demo_mode, encryption, weather
+from app import demo_mode, encryption, weather, window_presets
 from app.prediction import service as prediction
 
 
@@ -238,6 +238,15 @@ class App:
             self.ui.costs_page_obj.refresh(update_page=False)
         self._show(self.ui.nav_pages[i][3])
 
+    # ------------------------------------------------------------------ window size (presentations)
+
+    def change_window(self, e):
+        """Settings list: a phone-sized window, or back to a free one."""
+        if window_presets.apply(self.page, e.control.value):
+            self.page.update()
+            if e.control.value != window_presets.FREE:
+                self.page.run_task(self.page.window.center)
+
     # ------------------------------------------------------------------ example patient (presentations)
 
     def toggle_demo(self, e):
@@ -273,7 +282,14 @@ class App:
             self.page.update()
 
 
+WINDOW = (window_presets.FREE, False)    # --device / --size / --fixed, read in __main__
+
+
 async def main(page: ft.Page):
+    # Presentations: a phone-sized window on a computer (does nothing on phones and on the web)
+    if WINDOW[0] != window_presets.FREE and window_presets.apply(page, *WINDOW):
+        page.update()
+        await page.window.center()
     # The health data is encrypted: its key comes from the secure storage, before anything reads it.
     try:
         status = await encryption.load_key()
@@ -290,4 +306,5 @@ async def main(page: ft.Page):
 
 
 if __name__ == '__main__':
+    WINDOW = window_presets.from_command_line()     # python main.py --list-devices for the presets
     ft.run(main, assets_dir='assets')  # run app

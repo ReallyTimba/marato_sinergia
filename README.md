@@ -100,6 +100,14 @@ python main.py                     # desktop window
 flet run --android                 # on your phone (Flet app, same Wi-Fi)
 ```
 
+**Show it as on a phone** (presentations on a computer): open the window with a phone's screen size.
+```bash
+python main.py --device pixel-7          # iphone-se, iphone-15, galaxy-s23, android-small, ipad-mini...
+python main.py --size 400x850 --fixed    # any size; --fixed: the window cannot be resized by mistake
+python main.py --list-devices
+```
+Settings → *Window size* changes it live (only on a computer).
+
 Everyone should use the same Flet version (`flet==1.1.4`, pinned): Flet's API changes a lot between versions.
 On Linux the encryption key goes to the desktop keyring (libsecret + gnome-keyring or KWallet); without one,
 the app keeps it in `data/.db_key` for development and logs a warning.
@@ -133,6 +141,7 @@ app/
   db_manager.py         Database (SQLite): settings row + data tables (log, weather, predictions, expenses, aids, EQ-5D, consents)
   encryption.py         AES-256-GCM for the health tables; key in the secure storage (load_key / use_key_file)
   demo_mode.py          example patient for presentations, on a separate temporary database (start / stop)
+  window_presets.py     phone-sized windows on a computer (--device / --size, Settings → Window size)
   weather.py            Open-Meteo, no API key: search_city() and the daily weather for the model
   translations.py       t('key', lang): ca / es / en
   evolution.py          data of the Progress tab: history, forecasts shown, summary, professional view, seasons
