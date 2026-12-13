@@ -38,6 +38,15 @@ def range_bar(low, high, mean, sd):
     return ft.Column([ft.Row([left, marker, right], spacing=0), ends], spacing=2)
 
 
+def fatigue_color(value, cut):
+    """Colour of one day's fatigue (also used by the diary's notes)."""
+    if value is None:
+        return EMPTY
+    if cut is not None and value >= cut:
+        return HIGH
+    return MID if value >= 4 else LOW
+
+
 def day_strip(rows, start, days, cut, on_day):
     """One square per day, coloured by fatigue; a white outline marks a symptom lasting over 24 h."""
     by_date = {r['date']: r for r in rows}
@@ -46,8 +55,7 @@ def day_strip(rows, start, days, cut, on_day):
         day = start + datetime.timedelta(days=i)
         row = by_date.get(day.isoformat(), {})
         value = row.get('fatigue')
-        color = (EMPTY if value is None else HIGH if cut is not None and value >= cut
-                 else MID if value >= 4 else LOW)
+        color = fatigue_color(value, cut)
         cells.append(ft.Container(
             width=18, height=18, border_radius=4, bgcolor=color,
             on_click=lambda e, day=day: on_day(day),

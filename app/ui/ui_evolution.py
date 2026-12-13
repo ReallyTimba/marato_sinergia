@@ -13,11 +13,20 @@ from app.config import (
 )
 from app.prediction import service
 from app.translations import t
-from app.ui.evolution_visuals import HIGH, MID, day_strip, meter, range_bar
+from app.ui.evolution_visuals import HIGH, MID, day_strip, fatigue_color, meter, range_bar
 from app.ui.ui_dailylogger import SYMPTOMS
 
 CHART_HEIGHT = 250
 CLINICIAN_RANGES = (30, 90, 180)   # days: the time between visits
+
+
+def _decimal(value):
+    """Whole numbers as they are; decimals in the language's format (7,5)."""
+    return f'{value:g}' if value == int(value) else fmt.number(1)(value)
+
+
+def _signed(value):
+    return ('+' if value > 0 else '') + fmt.number(1)(value)
 
 
 class EvolutionPage:
@@ -63,10 +72,11 @@ class EvolutionPage:
         self.peak_text = self._value_text()
         self.tile_info = ft.Text(size=12, color=ft.Colors.WHITE_70, visible=False)
         self.tile_texts, self.open_tile = {}, None
+        self.trend_tile = self._tile('trend', ft.Icons.TRENDING_UP, self.trend_text)
         self.tiles = ft.Row(
             [
                 ui.small_widget(ft.Icons.SHOW_CHART, t('evolution_average', lang), self.avg_text),
-                self._tile('trend', ft.Icons.TRENDING_UP, self.trend_text),
+                self.trend_tile,
                 self._tile('peak', ft.Icons.ARROW_UPWARD, self.peak_text),
             ],
             spacing=GAP,
@@ -192,14 +202,22 @@ class EvolutionPage:
                          arrow])
         return ft.Column([ft.Container(header, on_click=toggle, padding=6), body], spacing=2)
 
-    def _notes_card(self, period):
+    def _notes_card(self, period, cut):
         """The diary notes of the period, newest first, each one closed under its date."""
-        notes = [(r['date'], r['note'].strip()) for r in reversed(period) if (r.get('note') or '').strip()]
+        notes = [(r['date'], r['note'].strip(), r.get('fatigue')) for r in reversed(period) if (r.get('note') or '').strip()]
         items = [self._dropdown(f'{datetime.date.fromisoformat(d):%d/%m/%Y}',
-                                [ft.Text(note, size=13, color=ft.Colors.WHITE_70)]) for d, note in notes]
+                                [ft.Text(note, size=13, color=ft.Colors.WHITE_70), self._note_fatigue(f, cut)])
+                 for d, note, f in notes]
         items = items or [ft.Text(self._tr('no_notes'), size=13, color=ft.Colors.WHITE_70)]
         title = f"{self._tr('notes')} ({len(notes)})"
         return self.ui.widget(self._dropdown(title, items, size=16), padding=10, expand=False)
+
+    def _note_fatigue(self, value, cut):
+        """Fatigue of the note's day, with the colour of the day strip."""
+        return ft.Row([ft.Container(width=12, height=12, border_radius=3, bgcolor=fatigue_color(value, cut)),
+                       ft.Text(self._tr('day_fatigue'), size=12, color=ft.Colors.WHITE_70),
+                       ft.Text('–' if value is None else _decimal(value), size=12, weight=ft.FontWeight.BOLD,
+                               color=ft.Colors.WHITE)], spacing=6)
 
     def _split_bars(self, p, limit):
         one = fmt.number(1)
@@ -208,7 +226,7 @@ class EvolutionPage:
             name = f"{self._tr(label, cut=limit)} · {self._tr('n_days', n=p['n_' + group])}"
             bars.append(meter(name, one(p[group]), p[group], 10, MID))
         gap = p['high'] - p['low']
-        verdict = self._tr('same') if abs(gap) < 0.5 else self._tr('diff', d=('+' if gap > 0 else '') + one(gap))
+        verdict = self._tr('same') if abs(gap) < 0.5 else self._tr('diff', d=_signed(round(p['high'], 1) - round(p['low'], 1)))
         return bars + [ft.Text(verdict, size=12, color=ft.Colors.WHITE)]
 
     def _long_cards(self, history, is_demo, cut):
@@ -259,7 +277,7 @@ class EvolutionPage:
         before = by_date.get((day - datetime.timedelta(days=1)).isoformat(), {})
 
         def value(source, key):
-            return '–' if source.get(key) is None else f'{source[key]:g}'
+            return '–' if source.get(key) is None else _decimal(source[key])
 
         temp, factors = '–', []
         if not is_demo:   # never pair the fictitious patient with real weather or forecasts
@@ -272,7 +290,7 @@ class EvolutionPage:
                 for r in json.loads(p['reasons'] or '[]'):
                     # worded as seen from that day: "today" in the key was the day before it
                     key = r['key'] + ('_yesterday' if r['key'].startswith('fatigue_today') else '')
-                    factors.append(self._line(t(f'pred_reason_{key}', self.lang), f"{r['points']:+.1f}"))
+                    factors.append(self._line(t(f'pred_reason_{key}', self.lang), _signed(r['points'])))
 
         symptoms = [SYMPTOMS[k][self.lang] if k in SYMPTOMS else k
                     for k in (x.strip() for x in (row.get('symptoms') or '').split(',')) if k and k != 'none']
@@ -309,7 +327,7 @@ class EvolutionPage:
             if not p['enough']:
                 controls.append(ft.Text(self._tr('none'), size=13, color=ft.Colors.WHITE_70))
                 continue
-            limit = one(p['cut']) + ' h' if p['key'] == 'sleep_hours' else f"{p['cut']:g}"
+            limit = one(p['cut']) + ' h' if p['key'] == 'sleep_hours' else _decimal(p['cut'])
             controls += self._split_bars(p, limit)
         controls += [ft.Text(self._tr('note'), size=11, color=ft.Colors.WHITE_60),
                      self._info(self._tr('info_pattern', days=max(CLINICIAN_RANGES)))]
@@ -326,7 +344,7 @@ class EvolutionPage:
             key = r['key']
             if date == today and key.startswith('fatigue_today'):   # made yesterday evening
                 key += '_yesterday'
-            lines.append(self._line(t(f'pred_reason_{key}', self.lang), f"{r['points']:+.1f}"))
+            lines.append(self._line(t(f'pred_reason_{key}', self.lang), _signed(r['points'])))
         lines = lines or [ft.Text(self._tr('no_reasons'), size=13, color=ft.Colors.WHITE_70)]
         lines.append(self._info(self._tr('info_reasons', n=p['days'], usual=fmt.number(1)(p['usual']))))
         return self._card(self._tr('reasons', date=f'{date:%d/%m}'), lines)
@@ -344,11 +362,11 @@ class EvolutionPage:
         fatigue = [self._line(self._tr('mean'), show(s['mean']))]
         if s['mean'] is not None:
             fatigue += [range_bar(s['min'], s['max'], s['mean'], s['sd']),
-                        self._line(self._tr('range'), f"{s['min']:g} – {s['max']:g}"),
+                        self._line(self._tr('range'), f"{_decimal(s['min'])} – {_decimal(s['max'])}"),
                         self._line(self._tr('sd'), show(s['sd'])),
                         ft.Text(self._tr('range_legend'), size=11, color=ft.Colors.WHITE_60)]
         arrow = '' if s['trend'] is None or abs(s['trend']) < 0.5 else '↑ ' if s['trend'] > 0 else '↓ '
-        fatigue += [self._line(self._tr('change'), arrow + show(s['trend'], lambda v: f'{v:+.1f}')),
+        fatigue += [self._line(self._tr('change'), arrow + show(s['trend'], _signed)),
                     self._line(self._tr('error'), show(s['error']))]
 
         start = service.today() - datetime.timedelta(days=s['days'] - 1)
@@ -391,8 +409,9 @@ class EvolutionPage:
 
         return [self._card(self._tr('fatigue_card'), fatigue), self._card(self._tr('daily'), daily),
                 self._card(self._tr('summary'), habits), self._card(self._tr('symptoms_card'), symptoms),
-                *self._long_cards(rows if is_demo else evolution.load_history(evolution.LONG_DAYS)[0], is_demo, cut),
-                self._patterns_card(rows), self._notes_card(period)]
+                # the whole history (the example patient's two years too), not just the period on screen
+                *self._long_cards(evolution.load_history(evolution.LONG_DAYS)[0], is_demo, cut),
+                self._patterns_card(rows), self._notes_card(period, cut)]
 
     # ---------------------------------------------------------------- data -> controls
 
@@ -430,6 +449,7 @@ class EvolutionPage:
         self.demo_notice.visible = is_demo
         period = [r for r in rows if r['date'] >= start.isoformat()]
         self.tiles.visible = self.why_button.visible = not self.clinician
+        self.trend_tile.visible = self.days > 7     # 7 days have no earlier records to compare with
         self.why_box.visible = self.why_open and not self.clinician
         self.clinician_box.visible = self.clinician
         if self.clinician:
@@ -444,8 +464,11 @@ class EvolutionPage:
         theme = ChartTheme.on_dark()
         series = [Series(t('evolution_fatigue', lang), [fatigue_at(d) for d in dates], x=dates, color=ACCENT)]
         if fc:
-            series.append(Series(t('evolution_forecast', lang), [forecast_at(d) for d in dates], x=dates,
-                                 color=SUN_ICON_COLOR, dash=True, show_points=False))
+            forecast = [forecast_at(d) for d in dates]
+            # a single forecast (the first days) has no line to draw: show it as a point instead
+            few = sum(v is not None for v in forecast) < 2
+            series.append(Series(t('evolution_forecast', lang), forecast, x=dates,
+                                 color=SUN_ICON_COLOR, dash=True, show_points=few))
         fatigue_chart = (
             line_chart(series, title=t('evolution_fatigue_chart', lang), theme=theme, height=CHART_HEIGHT,
                        y_min=1, y_max=10, value_format=fmt.number(1),
