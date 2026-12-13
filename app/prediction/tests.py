@@ -288,6 +288,30 @@ def main():
         bad = [(lang, m) for lang in ('ca', 'es', 'en') for m in gamification.MILESTONES
                if _two_lines(TRANSLATIONS[lang][f'badge_{m}_title']).count('\n') != 1]
         check('every badge name takes exactly two lines in ca / es / en (badges stay in line)', not bad)
+        import importlib
+        from app.charts.theme import ChartTheme
+        heat = importlib.import_module('app.charts.calendar_heatmap')   # the package re-exports the function
+        theme = ChartTheme.on_dark()
+        column = theme.cell_size + (theme.cell_gap if theme.cell_gap is not None else max(2, theme.cell_size // 6))
+        overlaps, missing_starts = [], []
+        for lang in ('ca', 'es', 'en'):
+            months = TRANSLATIONS[lang]['heatmap_months'].split(',')
+            for k in range(366):                       # every possible "today" of a year
+                today = datetime.date(2026, 1, 1) + datetime.timedelta(days=k)
+                _, start, end = gamification.heatmap_series([], weeks=16, today=today)
+                first = start - datetime.timedelta(days=start.weekday())
+                n = (end - first).days // 7 + 1
+                labels = heat.month_labels(first, n, months, column, theme.label_size)
+                cols = sorted(labels)
+                for a, b in zip(cols, cols[1:]):
+                    if (b - a) * column < len(labels[a]) * theme.label_size * 0.62:
+                        overlaps.append((lang, today, labels[a], labels[b]))
+                starts = {w for w in range(n) for i in range(7)
+                          if (first + datetime.timedelta(weeks=w, days=i)).day == 1}
+                if not starts <= set(labels):
+                    missing_starts.append((lang, today))
+        check(f'calendar month names never overlap, every month start is named {overlaps[:2]}{missing_starts[:2]}',
+              not overlaps and not missing_starts)
         missing = [k for k in TRANSLATIONS['en'] if k.startswith('pred_') and
                    any(k not in TRANSLATIONS[lang] for lang in ('ca', 'es'))]
         check('every pred_ text is translated', not missing)
