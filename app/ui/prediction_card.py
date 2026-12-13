@@ -1,6 +1,6 @@
 """Home screen: how the patient will probably feel tomorrow, made to be read at a glance.
 
-    card = PredictionCard(lang, units, on_log=app.open_log)
+    card = PredictionCard(lang, on_log=app.open_log)
     page.add(card.control)          # hidden until the first show()
     card.show(view)                 # view = app/prediction/service.refresh(); then page.update()
 
@@ -37,9 +37,8 @@ NORMAL_DAY = 0.5          # within +-0.5 points of the usual level it is "a norm
 
 class PredictionCard:
 
-    def __init__(self, lang='ca', units='metric', on_log=None):
+    def __init__(self, lang='ca', on_log=None):
         self.lang = lang
-        self.units = units
         self.on_log = on_log
 
         self.title = ft.Text('', size=26, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)
@@ -116,9 +115,8 @@ class PredictionCard:
             spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER,
         )
 
-    def _temperature(self, celsius):
-        if self.units == 'imperial':
-            return f'{round(celsius * 9 / 5 + 32)} °F'
+    @staticmethod
+    def _temperature(celsius):
         return f'{round(celsius)} °C'
 
     def _set_title(self, target, date):

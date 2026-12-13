@@ -214,6 +214,35 @@ def main():
         service.refresh(today)
         page.refresh()                                       # real data
         check('evolution screen renders demo and real data in ca / es / en, every range', True)
+
+        # clinician view: each note shows the fatigue of its day, coloured as in the day strip
+        from app.ui.evolution_visuals import fatigue_color
+        cut = evolution.high_fatigue_cut()
+        Database.save_day('daily_log', today.isoformat(), fatigue=9, note='Hard day at work')
+        Database.save_day('daily_log', (today - datetime.timedelta(days=1)).isoformat(), note='No fatigue logged')
+        page.set_view(True)
+
+        def texts(control):
+            found = [control.value] if isinstance(getattr(control, 'value', None), str) else []
+            for child in (getattr(control, 'controls', None) or []) + [getattr(control, 'content', None)]:
+                if child is not None:
+                    found += texts(child)
+            return found
+
+        def squares(control):
+            found = [control.bgcolor] if getattr(control, 'width', None) == 12 and getattr(control, 'bgcolor', None) else []
+            for child in (getattr(control, 'controls', None) or []) + [getattr(control, 'content', None)]:
+                if child is not None:
+                    found += squares(child)
+            return found
+
+        notes_card = page.clinician_box.controls[-1]
+        words = texts(notes_card)
+        i, j = words.index('Hard day at work'), words.index('No fatigue logged')
+        check('clinician view: under each note, the fatigue of that day (– when not logged)',
+              words[i + 1:i + 3] == [TRANSLATIONS['en']['evolution_day_fatigue'], '9']
+              and words[j + 1:j + 3] == [TRANSLATIONS['en']['evolution_day_fatigue'], '–'])
+        check('... with the colour of the day strip', squares(notes_card) == [fatigue_color(9, cut), fatigue_color(None, cut)])
         reset()
 
     print('first days (still learning the usual level)')
@@ -270,12 +299,11 @@ def main():
         Database.save_day('daily_weather', day(1).isoformat(), t_max=33)
         views = [service.refresh(day(0)), service.refresh(day(1)), {'state': 'empty', 'alerts': []}]
         for lang in ('ca', 'es', 'en'):
-            for units in ('metric', 'imperial'):
-                card = PredictionCard(lang, units, on_log=lambda e: None)
-                for view in views:
-                    card.show(view)
-                card.show_unavailable()
-        check('card renders every state in ca / es / en, metric and imperial', True)
+            card = PredictionCard(lang, on_log=lambda e: None)
+            for view in views:
+                card.show(view)
+            card.show_unavailable()
+        check('card renders every state in ca / es / en', True)
         from app.ui.prediction_card import REASON_ICONS
         model = service.get_model()
         reason_keys = [f'{n}_{d}' for n in model.spec['personal']['dynamic'] for d in ('up', 'down')]

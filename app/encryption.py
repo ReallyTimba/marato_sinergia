@@ -3,7 +3,7 @@
 What is encrypted: every value of the personal tables (Database.PERSONAL_TABLES: daily log, predictions,
 weather of the city, expenses, aids, EQ-5D) except the row key and the dates used to sort and filter
 (Database.PLAIN_COLUMNS). A copied database file shows on which days there is a record, not what it says.
-The settings (language, city, units) and the consent history stay readable: they are needed before the
+The settings (language, city) and the consent history stay readable: they are needed before the
 key can be read (first screens), and they are not health data.
 
 How: AES-256-GCM, authenticated (a modified value is detected, never silently read), with a random

@@ -34,7 +34,7 @@ def main():
     today = service.today()
 
     # the "real" patient: two days, Spanish, Barcelona, only the required consent
-    Database.set(lang='es', lang_selected=1, city_set='Barcelona', lat=41.39, lon=2.17, units='metric')
+    Database.set(lang='es', lang_selected=1, city_set='Barcelona', lat=41.39, lon=2.17)
     Database.set_consent('health_data', True)
     for k, fatigue in ((1, 3), (0, 4)):
         Database.save_day('daily_log', (today - datetime.timedelta(days=k)).isoformat(), fatigue=fatigue, note=SECRET)
