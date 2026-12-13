@@ -31,7 +31,6 @@ class Database:
         'country_set': 'TEXT',
         'lat': 'REAL',
         'lon': 'REAL',
-        'units': "TEXT DEFAULT 'metric'",
         'lang': "TEXT DEFAULT 'ca'",
         'lang_selected': 'INTEGER DEFAULT 0',
         'gamification_enabled': 'INTEGER DEFAULT 1',
@@ -60,8 +59,7 @@ class Database:
             'created_at': 'TEXT',
             'updated_at': 'TEXT',
         },
-        # One row per day for the user's city. Always metric (°C, hPa), whatever the UI units are,
-        # so the model never mixes units. Forecast rows are overwritten by real data later.
+        # One row per day for the user's city. Metric (°C, hPa), as the app shows it. Forecast rows are overwritten by real data later.
         'daily_weather': {
             'date': 'TEXT PRIMARY KEY',
             'lat': 'REAL',
@@ -199,7 +197,7 @@ class Database:
 
     @classmethod
     def set(cls, **values):
-        """Database.set(units='imperial') or Database.set(city_set='Barcelona', lat=41.4)"""
+        """Database.set(lang='es') or Database.set(city_set='Barcelona', lat=41.4)"""
         sets = ', '.join(f"{k} = ?" for k in values)
         db = cls.connect()
         db.execute(f"UPDATE logged SET {sets} WHERE user_logged = 1", tuple(values.values()))
@@ -448,10 +446,6 @@ class Database:
     def get_coords(cls):
         lat, lon = cls.get('lat'), cls.get('lon')
         return (lat, lon) if lat is not None and lon is not None else None
-
-    @classmethod
-    def get_units(cls):
-        return cls.get('units')
 
     @classmethod
     def get_lang(cls):
