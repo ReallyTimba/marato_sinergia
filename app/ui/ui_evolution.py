@@ -13,7 +13,7 @@ from app.config import (
 )
 from app.prediction import service
 from app.translations import t
-from app.ui.evolution_visuals import HIGH, MID, day_strip, meter, range_bar
+from app.ui.evolution_visuals import HIGH, MID, day_strip, fatigue_color, meter, range_bar
 from app.ui.ui_dailylogger import SYMPTOMS
 
 CHART_HEIGHT = 250
@@ -192,14 +192,21 @@ class EvolutionPage:
                          arrow])
         return ft.Column([ft.Container(header, on_click=toggle, padding=6), body], spacing=2)
 
-    def _notes_card(self, period):
-        """The diary notes of the period, newest first, each one closed under its date."""
-        notes = [(r['date'], r['note'].strip()) for r in reversed(period) if (r.get('note') or '').strip()]
-        items = [self._dropdown(f'{datetime.date.fromisoformat(d):%d/%m/%Y}',
-                                [ft.Text(note, size=13, color=ft.Colors.WHITE_70)]) for d, note in notes]
+    def _notes_card(self, period, cut):
+        """The diary notes of the period, newest first, each one closed under its date, with the fatigue
+        of that day under it (coloured as in the day strip)."""
+        notes = [r for r in reversed(period) if (r.get('note') or '').strip()]
+        items = [self._dropdown(f"{datetime.date.fromisoformat(r['date']):%d/%m/%Y}",
+                                [ft.Text(r['note'].strip(), size=13, color=ft.Colors.WHITE_70),
+                                 self._note_fatigue(r.get('fatigue'), cut)]) for r in notes]
         items = items or [ft.Text(self._tr('no_notes'), size=13, color=ft.Colors.WHITE_70)]
         title = f"{self._tr('notes')} ({len(notes)})"
         return self.ui.widget(self._dropdown(title, items, size=16), padding=10, expand=False)
+
+    def _note_fatigue(self, value, cut):
+        square = ft.Container(width=12, height=12, border_radius=3, bgcolor=fatigue_color(value, cut))
+        return ft.Row([square, ft.Container(self._line(self._tr('day_fatigue'), '–' if value is None else f'{value:g}'),
+                                            expand=True)], spacing=8)
 
     def _split_bars(self, p, limit):
         one = fmt.number(1)
@@ -393,7 +400,7 @@ class EvolutionPage:
                 self._card(self._tr('summary'), habits), self._card(self._tr('symptoms_card'), symptoms),
                 # the whole history (the example patient's two years too), not just the period on screen
                 *self._long_cards(evolution.load_history(evolution.LONG_DAYS)[0], is_demo, cut),
-                self._patterns_card(rows), self._notes_card(period)]
+                self._patterns_card(rows), self._notes_card(period, cut)]
 
     # ---------------------------------------------------------------- data -> controls
 
