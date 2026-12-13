@@ -80,11 +80,9 @@ class UIBuilder:
         # Fatigue prediction: the whole home screen (filled by App.refresh_prediction()).
         # Weather is an internal input of the model (CLAUDE.md: no screen of its own), so it is not shown.
 
-        self.prediction_card = PredictionCard(lang, Database.get_units(), on_log=self.app.open_log)
+        self.prediction_card = PredictionCard(lang, on_log=self.app.open_log)
 
-        # Units & Gamification switches
-
-        self.units_text = ft.Text('', size=16, color=ft.Colors.WHITE)
+        # Gamification switch
         self.gamification_switch = ft.CupertinoSwitch(
             value=Database.is_gamification_enabled(),
             inactive_track_color=SWITCH_INACTIVE,
@@ -112,20 +110,6 @@ class UIBuilder:
             elevation=0,
         )
         self.switches = ft.Column([
-            ft.Row(
-                [
-                    self.units_text,
-                    ft.CupertinoSwitch(
-                        value=Database.get_units() == 'metric',
-                        inactive_track_color=SWITCH_INACTIVE,
-                        active_track_color=SWITCH_ACTIVE,
-                        on_change=lambda e: self.app.change_system(e)
-                    ),
-                ],
-                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                width=CONTROL_WIDTH
-            ),
             ft.Container(
                 ft.Column(
                     [
@@ -143,7 +127,6 @@ class UIBuilder:
                     spacing=2,
                 ),
                 width=CONTROL_WIDTH,
-                padding=ft.Padding(top=8),
             ),
         ], horizontal_alignment=ft.CrossAxisAlignment.CENTER)
 

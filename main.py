@@ -42,7 +42,6 @@ class App:
             ),
         )
 
-        self.measure = Database.get_units()
         self.lang = Database.get_lang()
         self._prediction_lock = asyncio.Lock()   # one prediction refresh at a time
         self._prediction_request = 0             # latest refresh request (debounce)
@@ -162,14 +161,6 @@ class App:
 
     # ------------------------------------------------------------------ settings
 
-    def change_system(self, e):
-        self.measure = 'imperial' if self.measure != 'imperial' else 'metric'
-        Database.set(units=self.measure)
-        self.ui.prediction_card.units = self.measure
-        self.ui.units_text.value = f"{t('units', self.lang)}: {t(f'{self.measure}_units', self.lang)}"
-        self.refresh_prediction()           # the heat alert shows the temperature in the new units
-        self.page.update()
-
     def change_consent(self, purpose, granted):
         Database.set_consent(purpose, granted)
         if purpose == 'weather_location' and granted:
@@ -271,8 +262,6 @@ class App:
         if Database.consent_needed():
             self.consent_screen.show_screen()
             return
-
-        self.ui.units_text.value = f"{t('units', self.lang)}: {t(f'{self.measure}_units', self.lang)}"
 
         if Database.get_coords():
             self.show_home()

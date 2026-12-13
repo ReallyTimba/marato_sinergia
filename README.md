@@ -46,7 +46,7 @@ What it does **not** do: diagnose, or predict a real relapse. A new or worse sym
 | Professional view (Progress tab): 30 / 90 / 180 days, day by day, symptoms, habits, months, seasons, heat | done |
 | Hidden cost (Support tab): expenses and care hours, aids with waiting days, EQ-5D-5L, aid guidance, MS / ALS | done |
 | Gamification: cumulative days ring, badges, logging calendar (can be turned off) | done |
-| Settings: consents, delete my data, units, city, gamification, example patient | done |
+| Settings: consents, delete my data, city, gamification, example patient, window size | done |
 | Encryption of the health data on the device (AES-256-GCM, key in the secure storage) | done |
 | Presentation mode: a fictitious example patient on every screen, real data untouched | done |
 
@@ -276,7 +276,7 @@ Database.update('aids', aid_id, resolved_on='2026-12-11', status='granted')
 Database.get_rows('daily_log', start='2026-11-01')                         # list of dicts, oldest first
 Database.get_rows('aids', date_column='applied_on')
 ```
-Dates are `'YYYY-MM-DD'` strings. `daily_weather` is always metric (°C, hPa), whatever units the UI shows.
+Dates are `'YYYY-MM-DD'` strings. `daily_weather` is metric (°C, hPa), as the app shows it.
 A skipped answer is stored as `NULL`, never `0`.
 
 **Encryption.** The tables in `Database.PERSONAL_TABLES` are health data: the helpers above encrypt every value

@@ -270,12 +270,11 @@ def main():
         Database.save_day('daily_weather', day(1).isoformat(), t_max=33)
         views = [service.refresh(day(0)), service.refresh(day(1)), {'state': 'empty', 'alerts': []}]
         for lang in ('ca', 'es', 'en'):
-            for units in ('metric', 'imperial'):
-                card = PredictionCard(lang, units, on_log=lambda e: None)
-                for view in views:
-                    card.show(view)
-                card.show_unavailable()
-        check('card renders every state in ca / es / en, metric and imperial', True)
+            card = PredictionCard(lang, on_log=lambda e: None)
+            for view in views:
+                card.show(view)
+            card.show_unavailable()
+        check('card renders every state in ca / es / en', True)
         from app.ui.prediction_card import REASON_ICONS
         model = service.get_model()
         reason_keys = [f'{n}_{d}' for n in model.spec['personal']['dynamic'] for d in ('up', 'down')]

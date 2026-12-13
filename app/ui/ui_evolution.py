@@ -242,8 +242,7 @@ class EvolutionPage:
         # never pair the fictitious patient with the real weather
         heat = None if is_demo else evolution.heat_pattern(history)
         if heat and heat['enough']:
-            metric = Database.get_units() == 'metric'
-            limit = f"{heat['cut']:.0f} °C" if metric else f"{heat['cut'] * 9 / 5 + 32:.0f} °F"
+            limit = f"{heat['cut']:.0f} °C"
             heat_lines = [note('t_max'), *self._split_bars(heat, limit), note('note')]
         else:
             heat_lines = [note('none')]
@@ -266,8 +265,7 @@ class EvolutionPage:
             iso = day.isoformat()
             for w in Database.get_rows('daily_weather', start=iso, end=iso):
                 if w['t_max'] is not None:
-                    metric = Database.get_units() == 'metric'
-                    temp = f"{w['t_max']:.0f} °C" if metric else f"{w['t_max'] * 9 / 5 + 32:.0f} °F"
+                    temp = f"{w['t_max']:.0f} °C"
             for p in Database.get_rows('predictions', start=iso, end=iso):
                 for r in json.loads(p['reasons'] or '[]'):
                     # worded as seen from that day: "today" in the key was the day before it
