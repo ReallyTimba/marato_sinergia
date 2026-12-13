@@ -6,6 +6,7 @@ To add a language: add a dict here and a line in LANGS in ui/ui_dropdowns.py.
 
 googletrans is gone: Open-Meteo returns city names already translated.
 """
+import logging
 
 TRANSLATIONS = {
     'en': {
@@ -383,7 +384,7 @@ TRANSLATIONS = {
         # gamification & calendar heatmap
         'gamification_title': 'Tu camino',
         'gamification_subtitle': 'Cada día que registras suma y se queda contigo para siempre.',
-        'gamification_ring_label': '{current}/{goal} días con datos para la siguiente meta',
+        'gamification_ring_label': '{current} días con datos para la siguiente meta',
         'gamification_ring_done': '{current} días registrados · ¡Todas las metas alcanzadas!',
         'gamification_badges_title': 'Medallas coleccionables ({unlocked}/{total})',
         'gamification_badge_days': '{n} d',
@@ -604,7 +605,7 @@ TRANSLATIONS = {
         # gamification & calendar heatmap
         'gamification_title': 'El teu camí',
         'gamification_subtitle': 'Cada dia que registres suma i es queda amb tu per sempre.',
-        'gamification_ring_label': '{current}/{goal} dies amb dades per la següent meta',
+        'gamification_ring_label': '{current} dies amb dades per la següent meta',
         'gamification_ring_done': '{current} dies registrats · Totes les metes assolides!',
         'gamification_badges_title': 'Medalles col·leccionables ({unlocked}/{total})',
         'gamification_badge_days': '{n} d',
@@ -673,6 +674,21 @@ TRANSLATIONS = {
 }
 
 
+class _KeepMissing(dict):
+    """format_map() helper: a placeholder nobody passed stays as written instead of raising."""
+    def __missing__(self, name):
+        return '{' + name + '}'
+
+
 def t(key, lang='ca', **kwargs):
     output_text = TRANSLATIONS.get(lang, {}).get(key) or TRANSLATIONS['en'].get(key, key)
-    return output_text.format(**kwargs)
+    try:
+        return output_text.format(**kwargs)
+    except (KeyError, IndexError, ValueError):
+        # A translation with a placeholder the code no longer passes must never stop the app:
+        # show the text with the placeholder left in, and log it so it gets fixed.
+        logging.warning('translation %r (%s) does not match its arguments %s', key, lang, sorted(kwargs))
+        try:
+            return output_text.format_map(_KeepMissing(kwargs))
+        except (IndexError, ValueError):
+            return output_text
